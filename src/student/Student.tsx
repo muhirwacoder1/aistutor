@@ -67,11 +67,11 @@ export function Student({workspace:w,account,teacher,shelf}:{workspace:Workspace
       setTurns(old=>[...old.slice(0,-1),{q,id:version,file:attachment,a:answer}]);setCue({turn:version,motion:answerMotion(answer.text)});if(spoken&&active.current==="Talk")voice.speak(answer.text,lang);}
     catch(e){if(version===request.current){
       const error=attachment&&e instanceof Error&&!e.message.includes("Server Error")?e.message:"Your question could not be sent. Try again.";
-      setTurns(old=>[...old.slice(0,-1),{q,file:attachment,error}]);setDraft(q);if(attachment)setFile(attachment);else voice.setError(error);
+      setTurns(old=>[...old.slice(0,-1),{q,file:attachment,error}]);setDraft(q);if(attachment)setFile(attachment);else voice.setError(e instanceof Error&&w.synthesize?e.message:error);
     }}
     finally{if(version===request.current){locked.current=false;setBusy(false);}}
   }
-  function mic(){setCue(undefined);if(voice.state!=="idle")voice.stop();else void voice.listen(lang,text=>{if(active.current==="Chat"&&file&&!/^turn off[.!?]?$/i.test(text.trim()))setDraft(text);else void send(text,active.current==="Talk");});}
+  function mic(){setCue(undefined);if(voice.state!=="idle")voice.finish();else void voice.listen(lang,text=>{if(active.current==="Chat"&&file&&!/^turn off[.!?]?$/i.test(text.trim()))setDraft(text);else void send(text,active.current==="Talk");});}
   const phase=busy?"thinking":voice.state,last=turns.at(-1);
   function scene(name:Tab,visible:boolean){
     return <div aria-hidden={!visible} inert={!visible} className={"scene scene-"+name.toLowerCase()}>

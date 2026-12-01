@@ -1,27 +1,8 @@
 // A live smoke test with public, synthetic lesson material. Run with Node 22.18+.
-import {createInterface} from "node:readline/promises";
-import {Writable} from "node:stream";
+import {readTestKey} from "./read-test-key.ts";
 import {testAnswer,testSpeech,testModels} from "../services/models/openrouter.ts";
 import {examples} from "../packages/protocol/sample.ts";
 
-async function readTestKey():Promise<string>{
-  if(process.env.OPENROUTER_API_KEY?.trim())return process.env.OPENROUTER_API_KEY.trim();
-  if(!process.stdin.isTTY||!process.stderr.isTTY)throw Error("Open Terminal to enter your OpenRouter key privately.");
-  const muted=new Writable({write(_chunk,_encoding,done){done();}});
-  const reader=createInterface({input:process.stdin,output:muted,terminal:true,historySize:0});
-  const cancel=new AbortController();
-  reader.once("SIGINT",()=>cancel.abort());
-  reader.once("close",()=>cancel.abort());
-  try{
-    process.stderr.write("OpenRouter key (hidden): ");
-    const key=(await reader.question("",{signal:cancel.signal})).trim();
-    if(!key)throw Error("No key entered.");
-    return key;
-  }finally{
-    reader.close();
-    process.stderr.write("\n");
-  }
-}
 
 try{
   process.env.OPENROUTER_API_KEY=await readTestKey();

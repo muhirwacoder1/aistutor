@@ -25,3 +25,12 @@ Run `npm run test:openrouter` and enter the key at the hidden prompt (or use an 
 For the signed-in UI, use a separate Convex development deployment and test school with synthetic, nonpersonal content. Set two **server-side** environment variables in that deployment: `TR_TUTOR_PROVIDER=openrouter-test` and `OPENROUTER_API_KEY`. Point the review build at that staging deployment and its Clerk integration. The unsigned sample runs entirely in the browser. Removing the provider flag restores the existing Gemini path. A failed trial request does not switch to a paid model.
 
 The trial ranks up to 12 recent published pages plus 6 in-scope keyword matches, re-embedding those candidates on demand. It searches the curriculum, without a web-search provider. Test chat, read-aloud, file questions and Canvas transcription with sample data. Dictation still uses browser speech recognition. Trial result quality, Kinyarwanda speech and latency require live evaluation.
+
+
+## Voice preview on your Mac
+
+Run `npm run preview:openrouter` and enter the OpenRouter test key at the hidden prompt. This runs the review on 127.0.0.1:4281 with server-side calls for lesson answers, Canvas transcription, file answers and HeyGen speech. The test key lives in the server process. The static hosted sample has no server credentials.
+
+Speech input uses browser recognition. A partial transcript is submitted when recognition ends or when Stop listening is pressed. Playback is unlocked when the user starts listening, so delayed API responses can play. Cancelling playback or leaving the screen stops pending audio. Check voice input with a real microphone on the target browser.
+
+Verification used simulated recognition emitting a partial transcript followed by end, with live OpenRouter model calls and real Web Audio playback. The returned HeyGen buffer played for 10.19 seconds, completed normally and returned the tutor to idle.
