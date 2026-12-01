@@ -47,7 +47,7 @@ export function Student({workspace:w,account,teacher,shelf}:{workspace:Workspace
   const [fileError,setFileError]=useState("");
   const active=useRef<Tab>("Talk"),source=useRef<HTMLElement|null>(null),locked=useRef(false),request=useRef(0);
   const dialog=useRef<HTMLDialogElement>(null),bottom=useRef<HTMLDivElement>(null);
-  const voice=useVoice(),{art,controls}=useArtwork();
+  const voice=useVoice(w.synthesize),{art,controls}=useArtwork();
   useEffect(()=>()=>{request.current++;},[]);
   useEffect(()=>{if(settings)dialog.current?.showModal();else dialog.current?.close();},[settings]);
   useEffect(()=>{if(tab==="Chat")bottom.current?.scrollIntoView({block:"nearest"});},[turns,tab]);
@@ -77,11 +77,11 @@ export function Student({workspace:w,account,teacher,shelf}:{workspace:Workspace
     return <div aria-hidden={!visible} inert={!visible} className={"scene scene-"+name.toLowerCase()}>
     {name==="Talk"?<section className="talk-page"><div className="talk-greet"><span className="eyebrow">{grade} · {course}</span><h1>{w.firstName?"Hello, "+w.firstName+".":"Hello, learner."}</h1></div>
       <VoiceArt art={art} state={phase} level={voice.level} cue={visible?cue:undefined}/>
-      <div className="talk-foot"><h2 aria-live="polite">{busy?"Thinking…":voice.state==="opening"?"Opening microphone…":voice.state==="listening"?"I’m listening.":voice.state==="speaking"?"Speaking…":"What’s on your mind?"}</h2>
+      <div className="talk-foot"><h2 aria-live="polite">{busy?"Thinking…":voice.state==="loading-audio"?"Preparing voice…":voice.state==="opening"?"Opening microphone…":voice.state==="listening"?"I’m listening.":voice.state==="speaking"?"Speaking…":"What’s on your mind?"}</h2>
       {(voice.heard||voice.error||last?.a)&&<p className="talk-caption" aria-live="polite">{voice.error||voice.heard||last?.a?.text}</p>}
       <button className="talk-control" data-state={phase} disabled={busy} onClick={mic}>
         <span className="talk-signal">{busy?<span className="pending-dots" aria-hidden="true">•••</span>:<VoiceWave corners={art.corners} levels={voice.levels} active={voice.state==="listening"||voice.state==="speaking"}/>}</span>
-        <span>{busy?"Thinking…":voice.state==="opening"?"Cancel microphone":voice.state==="listening"?"Stop listening":voice.state==="speaking"?"Stop speaking":"Start talking"}</span>
+        <span>{busy?"Thinking…":voice.state==="loading-audio"?"Cancel playback":voice.state==="opening"?"Cancel microphone":voice.state==="listening"?"Stop listening":voice.state==="speaking"?"Stop speaking":"Start talking"}</span>
       </button></div></section>:
     name==="Chat"?<section className="chat-workspace" aria-label="Tutor chat">
       {railOpen&&<button className="rail-scrim" aria-label="Close chat sidebar" onClick={()=>setRailOpen(false)}/>}

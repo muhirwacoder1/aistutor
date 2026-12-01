@@ -91,3 +91,35 @@ it("checks drawing access before sending pixels upstream",async()=>{
   await expect(student.action(refs.readDrawing,{image:"invalid"})).rejects.toThrow();
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it("routes trial questions through free decision, embedding and generation endpoints and preserves question order",async()=>{
+  const {teacher,student,other}=await fixture();
+  vi.stubEnv("TR_TUTOR_PROVIDER","openrouter-test");vi.stubEnv("OPENROUTER_API_KEY","fake-test-only");
+  await teacher.mutation(refs.addPages,batch);
+  const [row]=await teacher.query(refs.listReview,{});await teacher.mutation(refs.publish,{id:row.id});
+  const quote="Equivalent fractions name the same amount.";
+  const calls:string[]=[];
+  const infer=vi.fn(async(url:string,init:RequestInit)=>{
+    const request=JSON.parse(String(init.body));
+    expect(request.model.endsWith(":free")).toBe(true);
+    const path=new URL(url).pathname;calls.push(path);
+    if(path==="/api/alpha/decisions")return Response.json({answers:{intent:{type:"choice",choice:"multipart"}}});
+    if(path==="/api/v1/embeddings")return Response.json({data:request.input.map((_:string,index:number)=>({index,embedding:[.2,1]}))});
+    if(path==="/api/v1/chat/completions")return Response.json({choices:[{message:{content:JSON.stringify({parts:[
+      {answer:"These represent the same amount.",page:0,quote},{answer:"Compare the cross-products.",page:0,quote}
+    ]})}}]});
+    if(path==="/api/v1/audio/speech")return new Response(new Uint8Array([0,1,2,3]));
+    throw Error("Unexpected provider");
+  });
+  vi.stubGlobal("fetch",infer);
+  // A paraphrase without keyword matches can retrieve a page, within the learner's school.
+  const args={...data,question:"Do these mean alike? How would I verify?",language:"en"};
+  expect((await other.action(refs.askGemini,args)).source).toBeNull();expect(infer).not.toHaveBeenCalled();
+  const reply=await student.action(refs.askGemini,args);
+  expect(reply.text).toBe("1. These represent the same amount.\n\n2. Compare the cross-products.");
+  expect(reply.source).toBe("Equivalent fractions · p. 7");
+  expect(calls.sort()).toEqual(["/api/alpha/decisions","/api/v1/chat/completions","/api/v1/embeddings","/api/v1/embeddings"]);
+  await expect(teacher.action(refs.testReadAloud,{text:"A test"})).rejects.toThrow();
+  expect((await student.action(refs.testReadAloud,{text:"A test"})).byteLength).toBe(4);
+  vi.stubEnv("TR_TUTOR_PROVIDER","gemini");await expect(student.action(refs.testReadAloud,{text:"A test"})).rejects.toThrow();
+});

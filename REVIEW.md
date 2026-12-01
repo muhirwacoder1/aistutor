@@ -17,3 +17,11 @@ The tutor uses the original mascot’s neutral face. Its gaze changes while a re
 Use a dedicated Convex development deployment. Configure the Clerk Convex integration and the server-side GEMINI_API_KEY in that deployment. In the static build environment set VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY for staging. Deploy the included functions and schema to that staging backend and enroll staging users with the existing internal school.enroll function. See the original README for enrollment details. Use a fresh Gemini key. The review source and hosted sample contain no Gemini credentials.
 
 Next rollout stages are custom topic generation and textbook exercises, a super-admin console with explicit authorization, and a production release following review of the exact artwork and signed-in flows.
+
+## OpenRouter model trial
+
+Run `npm run test:openrouter` with `OPENROUTER_API_KEY` set in the terminal to exercise the four free model IDs against synthetic fractions material before deploying anything. It checks that a two-part question gets a numbered, cited response and that the speech API returns audio. The test makes five provider calls (classification, query embedding, page embeddings, answer, speech).
+
+For the signed-in UI, use a separate Convex development deployment and test school with synthetic, nonpersonal content. Set two **server-side** environment variables in that deployment: `TR_TUTOR_PROVIDER=openrouter-test` and `OPENROUTER_API_KEY`. Point the review build at that staging deployment and its Clerk integration. The unsigned sample runs entirely in the browser. Removing the provider flag restores the existing Gemini path. A failed trial request does not switch to a paid model.
+
+The trial ranks up to 12 recent published pages plus 6 in-scope keyword matches, re-embedding those candidates on demand. It searches the curriculum, without a web-search provider. Test chat, read-aloud, file questions and Canvas transcription with sample data. Dictation still uses browser speech recognition. Trial result quality, Kinyarwanda speech and latency require live evaluation.

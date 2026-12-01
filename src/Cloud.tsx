@@ -11,18 +11,19 @@ const assignRef=makeFunctionReference<"mutation",Exercise&{grade:string;course:s
 const assignmentsRef=makeFunctionReference<"query",{grade:string;course:string},Assignment[]>("school:assignedExercises");
 const submitRef=makeFunctionReference<"mutation",{id:string;choice:number},boolean>("school:submitExercise");
 const marksRef=makeFunctionReference<"query",{},Mark[]>("school:recentMarks");
-const me = makeFunctionReference<"query", {}, {role:Role;school:string}|null>("school:whoAmI");
+const me = makeFunctionReference<"query", {}, {role:Role;school:string;openRouterTest?:boolean}|null>("school:whoAmI");
 type Pagination = {paginationOpts:{numItems:number;cursor:string|null}};
 type PageResult = { items:ReviewItem[]; cursor:string|null };
 const shelf = makeFunctionReference<"query", Pagination&{grade:string;course:string}, PageResult>("school:shelf");
 const desk = makeFunctionReference<"query", Pagination, PageResult>("school:reviewPage");
 const ask = makeFunctionReference<"action",{question:string;language:Language;grade:string;course:string},TurnOutput>("school:askGemini");
 const fileRef=makeFunctionReference<"action",{question:string;language:Language;name:string;page:number;text:string},TurnOutput>("school:askFile");
+const ttsRef=makeFunctionReference<"action",{text:string},ArrayBuffer>("school:testReadAloud");
 const transcribe=makeFunctionReference<"action",{image:string},string>("school:readDrawing");
 const add = makeFunctionReference<"mutation",Batch&{grade:string;course:string;importKey:string},{count:number}>("school:addPages");
 const publish = makeFunctionReference<"mutation",{id:string;nextStatus:"pending"|"published"},ReviewItem>("school:publish");
 
-function Workspace({role,school}:{role:Role;school:string}){
+function Workspace({role,school,openRouterTest}:{role:Role;school:string;openRouterTest?:boolean}){
   const [cursor,setCursor]=useState<string|null>(null);
   const [previous,setPrevious]=useState<ReviewItem[]>([]);
   const paginationOpts={numItems:20,cursor};
@@ -32,10 +33,10 @@ function Workspace({role,school}:{role:Role;school:string}){
   const lessons=useQuery(shelf,role==="student"?{paginationOpts,grade,course}:"skip");
   const reviews=useQuery(desk,role==="teacher"?{paginationOpts}:"skip");
   const page=role==="teacher"?reviews:lessons;
-  const {user}=useUser(),read=useAction(transcribe);
+  const {user}=useUser(),read=useAction(transcribe),tts=useAction(ttsRef);
   const fileTutor=useAction(fileRef),askTutor=useAction(ask),addPages=useMutation(add),publishPage=useMutation(publish);
   const rows=[...new Map([...previous,...page?.items??[]].map(r=>[r.id,r])).values()];
-  return <Room account={<UserButton/>} workspace={{role,school,askFile:(question,language,passage)=>fileTutor({question,language,...passage}),assignments,marks,assign:async exercise=>{await assign({...exercise,grade,course});},submit:(id,choice)=>submit({id,choice}),firstName:user?.firstName??undefined,readDrawing:image=>read({image}),sample:false,rows,busy:page===undefined,
+  return <Room account={<UserButton/>} workspace={{role,school,synthesize:openRouterTest?text=>tts({text}):undefined,askFile:(question,language,passage)=>fileTutor({question,language,...passage}),assignments,marks,assign:async exercise=>{await assign({...exercise,grade,course});},submit:(id,choice)=>submit({id,choice}),firstName:user?.firstName??undefined,readDrawing:image=>read({image}),sample:false,rows,busy:page===undefined,
     more:page?.cursor?()=>{setPrevious(rows);setCursor(page.cursor);}:undefined,
     ask:(question,language)=>askTutor({question,language,grade,course}),
     review:async row=>{const result=await publishPage({id:row.id,nextStatus:row.status==="pending"?"published":"pending"});setPrevious(old=>old.map(r=>r.id===result.id?result:r));},

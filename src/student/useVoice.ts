@@ -8,9 +8,9 @@ interface Recognition {
   onerror:((e:{error:string})=>void)|null;start():void;abort():void;
 }
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};
-type VoiceState="idle"|"opening"|"listening"|"speaking";
+type VoiceState="idle"|"opening"|"loading-audio"|"listening"|"speaking";
 
-export function useVoice(){
+export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>){
   const [state,setState]=useState<VoiceState>("idle"),[heard,setHeard]=useState(""),[error,setError]=useState("");
   const [levels,setLevels]=useState<readonly number[]>(silence);
   const revision=useRef(0),recognition=useRef<Recognition|null>(null),stream=useRef<MediaStream|null>(null);
@@ -33,16 +33,7 @@ export function useVoice(){
     window.speechSynthesis?.cancel();quiet();setState("idle");setHeard("");
   }
   useEffect(()=>stop,[]);
-  async function meter(id:number){
-    try{
-      const mic=await navigator.mediaDevices.getUserMedia({audio:true});
-      if(id!==revision.current){mic.getTracks().forEach(t=>t.stop());return;}
-      stream.current=mic;
-      const audio=new AudioContext();context.current=audio;
-      const analyser=audio.createAnalyser();analyser.fftSize=1024;
-      analyser.smoothingTimeConstant=.4;audio.createMediaStreamSource(mic).connect(analyser);
-      if(audio.state==="suspended")await audio.resume();
-      if(id!==revision.current)return;
+  function followAudio(analyser:AnalyserNode,audio:AudioContext,id:number){
       const samples=new Uint8Array(analyser.fftSize),freq=new Uint8Array(analyser.frequencyBinCount);
       let last=-100,previous:readonly number[]=silence;
       function update(now:number){
@@ -56,6 +47,18 @@ export function useVoice(){
         frame.current=requestAnimationFrame(update);
       }
       frame.current=requestAnimationFrame(update);
+  }
+  async function meter(id:number){
+    try{
+      const mic=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(id!==revision.current){mic.getTracks().forEach(t=>t.stop());return;}
+      stream.current=mic;
+      const audio=new AudioContext();context.current=audio;
+      const analyser=audio.createAnalyser();analyser.fftSize=1024;
+      analyser.smoothingTimeConstant=.4;audio.createMediaStreamSource(mic).connect(analyser);
+      if(audio.state==="suspended")await audio.resume();
+      if(id!==revision.current)return;
+      followAudio(analyser,audio,id);
     }catch{/* When recognition holds the microphone exclusively, transcript events drive the bars. */}
   }
   function listen(language:string,onText:(text:string)=>void){
@@ -75,8 +78,24 @@ export function useVoice(){
     r.onerror=e=>{if(id===revision.current){stop();setError(e.error==="not-allowed"?"Allow microphone access to talk, or type in Chat.":"Voice input ended. Try again or type in Chat.");}};
     try{setState("opening");r.start();}catch{stop();setError("The microphone could not start.");}
   }
+  async function playTestVoice(message:string,id:number){
+    try{
+      setState("loading-audio");
+      const audio=new AudioContext();context.current=audio;
+      const [bytes]=await Promise.all([synthesize!(message),audio.resume()]);
+      if(revision.current!==id)return;
+      const input=new DataView(bytes),n=bytes.byteLength/2;
+      const buffer=audio.createBuffer(1,n,44100),samples=buffer.getChannelData(0);
+      for(let i=0;i<n;i++)samples[i]=input.getInt16(i*2,true)/32768;
+      const playback=audio.createBufferSource(),analyser=audio.createAnalyser();
+      analyser.fftSize=1024;playback.buffer=buffer;playback.connect(analyser);analyser.connect(audio.destination);
+      playback.onended=()=>{if(revision.current===id)stop();};
+      playback.start();setState("speaking");followAudio(analyser,audio,id);
+    }catch{if(revision.current===id){stop();setError("Test voice is unavailable. Read the reply in Chat or try again.");}}
+  }
   function speak(message:string,language:string){
     stop();setError("");
+    if(synthesize){void playTestVoice(message,revision.current);return;}
     if(!window.speechSynthesis){setError("Audio playback is unavailable. Your answer is in Chat.");return;}
     const id=revision.current,u=new SpeechSynthesisUtterance(message);u.lang=language==="rw"?"rw-RW":"en-US";
     u.onstart=()=>{if(id===revision.current){setState("speaking");wordPulse(4);}};

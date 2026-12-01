@@ -10,7 +10,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run && vite build"
+    "check": "tsc --noEmit && vitest run && vite build",
+    "test:openrouter": "node --experimental-strip-types scripts/check-openrouter.ts"
   },
   "dependencies": {
     "@clerk/react": "^6.19.4",

@@ -6,8 +6,9 @@ import { ConvexError, v } from "convex/values";
 import schema, { role as roleValidator, status } from "./schema.ts";
 import { curriculumAnswer } from "../services/models/curriculum.ts";
 import { curriculumTerms, questionTerms } from "../packages/protocol/terms.ts";
-import { action, internalAction } from "./_generated/server.js";
+import { action, internalAction, internalQuery } from "./_generated/server.js";
 import { api, internal } from "./_generated/api.js";
+import { testingOpenRouter,testAnswer,testDrawing,testSpeech } from "../services/models/openrouter.ts";
 import { geminiHint } from "../services/models/gemini.ts";
 import type { TurnOutput } from "../packages/protocol/index.ts";
 
@@ -136,14 +137,14 @@ export const recentTurns = query({
 
 export const whoAmI = query({
   args: {},
-  returns: v.union(v.null(), v.object({ role: roleValidator, school: v.string() })),
+  returns: v.union(v.null(), v.object({ role: roleValidator, school: v.string(), openRouterTest:v.optional(v.boolean()) })),
   handler: async (ctx) => {
     const user = await ctx.auth.getUserIdentity();
     if (!user) return null;
     const membership = await ctx.db.query("memberships").withIndex("by_subject", q => q.eq("subject", user.subject)).unique();
     if (!membership) return null;
     const school = await ctx.db.get(membership.schoolId);
-    return school ? { role: membership.role, school: school.name } : null;
+    return school ? { role: membership.role, school: school.name, ...(testingOpenRouter()?{openRouterTest:true}:{}) } : null;
   },
 });
 
@@ -207,6 +208,25 @@ export const saveAnswer = internalMutation({
   },
 });
 
+// Include a bounded semantic candidate pool even when a paraphrase has no keyword hits.
+export const testLessonPool = internalQuery({
+  args:{grade:v.string(),course:v.string()},returns:v.array(reviewValidator),
+  handler:async(ctx,{grade,course})=>{
+    const student=await member(ctx,"student");
+    const rows=await ctx.db.query("curriculum").withIndex("by_scope",q=>q.eq("schoolId",student.schoolId)
+      .eq("status","published").eq("grade",grade).eq("course",course)).order("desc").take(12);
+    return rows.map(toReview);
+  },
+});
+export const testReadAloud = action({
+  args:{text:v.string()},returns:v.bytes(),
+  handler:async(ctx,{text}):Promise<ArrayBuffer>=>{
+    if(!testingOpenRouter()||!text.trim()||text.length>3000)throw new ConvexError("Test speech unavailable.");
+    const user=await ctx.runQuery(api.school.whoAmI,{});
+    if(user?.role!=="student")throw new ConvexError("Student access required.");
+    return testSpeech(text);
+  },
+});
 export const askGemini = action({
   args: { question: v.string(), language: v.union(v.literal("en"), v.literal("rw"), v.literal("both")), grade: v.string(), course: v.string() },
   returns: v.object({ text: v.string(), source: v.union(v.string(), v.null()), visual: v.union(v.literal("fraction-bars"), v.null()) }),
@@ -214,6 +234,13 @@ export const askGemini = action({
     if (!question.trim() || question.length > 500 || grade.length > 20 || course.length > 50) throw new ConvexError("Invalid question.");
     // The query checks school membership before any lesson reaches Gemini.
     const pages = await ctx.runQuery(api.school.searchPublished, { terms: questionTerms(question).join(" ").slice(0, 240), grade, course });
+    if(testingOpenRouter()){
+      const pool=await ctx.runQuery(internal.school.testLessonPool,{grade,course});
+      const candidates=[...new Map([...pages,...pool].map(page=>[page.id,page])).values()];
+      const {answer,evidence}=await testAnswer({text:question,language},candidates);
+      await ctx.runMutation(internal.school.saveAnswer,{question,reply:answer.text,grade,course,evidence:candidates.filter(p=>evidence.includes(p.id)).map(p=>p.id)});
+      return answer;
+    }
     const answer = await curriculumAnswer({ text: question, language }, pages, async (input, source) => {
       try {
         return await geminiHint(input, source);
@@ -246,6 +273,7 @@ export const readDrawing = action({
     const student=await ctx.runQuery(api.school.whoAmI,{});
     if(student?.role!=="student")throw new ConvexError("Student access required.");
     if(image.length>1_200_000||!image.startsWith("iVBORw0KGgo")||!/^[A-Za-z0-9+/]+=*$/.test(image))throw new ConvexError("Invalid drawing.");
+    if(testingOpenRouter())return testDrawing(image);
     const key=process.env.GEMINI_API_KEY;
     if(!key)throw new ConvexError("Drawing recognition is unavailable.");
     const model=process.env.GEMINI_MODEL||"gemini-3.5-flash-lite";
@@ -303,12 +331,16 @@ export const recentMarks=query({
 
 export const askFile = action({
   args:{question:v.string(),language:v.union(v.literal("en"),v.literal("rw"),v.literal("both")),name:v.string(),page:v.number(),text:v.string()},
-  returns:v.object({text:v.string(),source:v.string(),visual:v.null()}),
-  handler:async(ctx,a):Promise<{text:string;source:string;visual:null}>=>{
+  returns:v.object({text:v.string(),source:v.union(v.string(),v.null()),visual:v.null()}),
+  handler:async(ctx,a):Promise<{text:string;source:string|null;visual:null}>=>{
     const member=await ctx.runQuery(api.school.whoAmI,{});
     if(member?.role!=="student")throw new ConvexError("Student access required.");
     if(!a.text.trim()||a.text.length>8000||!a.question.trim()||a.question.length>500||!a.name.trim()||a.name.length>110||!Number.isInteger(a.page)||a.page<1||a.page>80)throw new ConvexError("Invalid file question.");
     const source=a.name+" · p. "+a.page;
+    if(testingOpenRouter()){
+      const {answer}=await testAnswer({text:a.question,language:a.language},[{id:"file",title:a.name,page:a.page,excerpt:a.text}]);
+      return {text:answer.text,source:answer.source,visual:null};
+    }
     const value=await geminiHint({text:a.question,language:a.language},{id:"attachment",title:a.name,page:a.page,excerpt:a.text,language:a.language==="rw"?"rw":"en"});
     const result=JSON.parse(value);
     if(typeof result.hint!=="string"||typeof result.quote!=="string"||!result.quote.trim()||!a.text.includes(result.quote))throw new ConvexError("Could not ground an answer in this file.");
