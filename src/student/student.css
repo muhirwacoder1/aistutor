@@ -29,3 +29,48 @@
 .pending-dots{color:#d7c4ff;letter-spacing:3px}.voice-meter rect{transition:height 75ms linear,y 75ms linear}
 .prompt-signal{height:26px;width:28px}.prompt-signal .voice-meter{width:23px;height:22px}
 @media(prefers-reduced-motion:reduce){.conversation-mascot .mascot-pose,.conversation-mascot .mascot-eyes{animation:none!important;transform:none!important}.talk-control{transition:none!important}}
+
+/* High contrast ink signal, driven by the same five audio bands. */
+.student .talk-control,.student .talk-control[data-state]{background:#111;border-color:#161616;box-shadow:0 4px 14px #0002,inset 0 1px #ffffff29}
+.student .talk-signal{background:#f6f5f2;border-color:#fff}.talk-signal .voice-meter rect{fill:#101010}.talk-signal .pending-dots{color:#151515}
+.student .talk-control[data-state=listening]{box-shadow:0 0 0 3px #1112,0 5px 16px #0002}
+
+.scene-chat{background:#f4f6f9;padding:12px 14px 79px}
+.chat-workspace{position:relative;height:100%;display:grid;grid-template-columns:clamp(194px,19vw,264px) minmax(0,1fr);gap:12px;color:#252934}
+.chat-rail,.chat-panel{background:#fcfdff;border:1px solid #e6e9ef;border-radius:19px;box-shadow:0 2px 8px #24345506}
+.chat-rail{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:24px 16px;overflow:auto}
+.rail-title{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.035em;font-size:1.1rem;color:#28294f}
+.rail-mark{display:grid;place-items:center;width:29px;height:29px;border-radius:10px;background:#e9e9ff;color:#5552bc}
+.chat-search{display:flex;align-items:center;gap:8px;padding:10px 11px;margin:19px 0 10px;border:1px solid #e1e3ea;background:#fff;border-radius:10px;color:#666d7b}
+.chat-search input{width:100%;min-width:0;border:0;background:none;font:inherit;font-size:.82rem}
+.rail-link,.rail-history button{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;color:#4d5260;text-align:left;font-size:.88rem}
+.rail-link:hover,.rail-history button:hover,.rail-history button[aria-current=page]{background:#eeeff8;color:#373679}
+.rail-history{margin-top:24px;border-top:1px solid #e9ebf0;padding-top:17px}.student .rail-history h2{font:600 .75rem/1.4 inherit;font-family:inherit;font-weight:600;font-size:.76rem;letter-spacing:.015em;color:#636b7a;margin:0 8px 7px}
+.rail-history p{font-size:.79rem;color:#646b78;padding:5px 8px}.rail-history button{width:100%}.rail-history button svg{flex:none}.rail-history button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-panel{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;align-items:stretch;padding:clamp(14px,2.2vw,32px);background:radial-gradient(ellipse at 56% 83%,#f0f1fb70,transparent 52%),#fbfcfd}
+.chat-top{display:flex;align-items:center;gap:8px}.tutor-chip,.new-chat,.rail-toggle{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;font-size:.84rem;background:white;border:1px solid #e5e7ec;border-radius:9px;box-shadow:0 2px 6px #1722350b}
+.tutor-chip>span{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ededff,#837de9 58%,#98d3ed)}
+.chat-top .new-chat{margin-left:auto;background:#18181a;border-color:#101013;color:white}
+.chat-welcome{margin:auto auto 0;text-align:center;padding:8px 0 12px}
+.greeting-mascot{position:relative;isolation:isolate;display:grid;place-items:center;width:72px;height:72px;margin:0 auto 14px}.greeting-mascot:before{content:"";position:absolute;inset:0;z-index:-1;background:conic-gradient(#e2e2ff,#cab6fd,#a3eaf1,#e2e2ff);border-radius:50%;filter:blur(8px)}.greeting-mascot .conversation-mascot{width:56px}
+.student .chat-welcome h1{font-family:inherit;font-size:clamp(1.65rem,3.2vw,3.25rem);font-weight:550;line-height:1.14;letter-spacing:-.053em;color:#2c2e35}.chat-welcome em{font-style:normal;color:#625bd2}
+.chat-panel .tutor-prompt{width:min(100%,790px)}.chat-panel.is-empty .tutor-prompt{margin-bottom:auto;margin-top:8px}
+.chat-panel .study-composer{border:1px solid #dadde9;border-radius:16px;background:#fff;box-shadow:0 8px 32px #7c70b615}
+.chat-panel .tutor-prompt textarea{font-size:.97rem;min-height:52px}.chat-panel.is-empty .tutor-prompt textarea{min-height:clamp(64px,11vh,116px)}
+.study-composer button[aria-label="Start dictation"]{background:#6862cc;color:white}.study-composer button[aria-label="Add attachments and sources"],.study-composer button[aria-label="Answer language"]{border:1px solid #e0e1e7;background:#fafbfc}
+.rail-toggle,.rail-scrim{display:none}.chat-panel .thread{width:min(100%,755px)}.chat-panel .user-bubble{background:#eaeafa}
+.scene-quizzes{background:repeating-linear-gradient(90deg,transparent 0 calc(16.67% - 1px),#c8ccbd 16.67%),#e2e4d8}
+.practice-studio{width:min(100%,1060px);padding:18px clamp(17px,4vw,48px) 25px;color:#283b2b;gap:22px}
+.practice-header{display:flex;align-items:center;justify-content:space-between;gap:10px}.student .practice-header h1{font:600 1.25rem/1.2 inherit;font-family:inherit;font-size:1.25rem;font-weight:650;color:#293b2b}.practice-header label{display:flex;align-items:center;gap:9px;font-size:.8rem}.practice-header select{border-radius:9px;color:#2e412f;border-color:#c9cdbd}
+.practice-stack{position:relative;isolation:isolate;margin:auto;width:min(100%,580px)}.practice-stack:before{content:"";position:absolute;inset:4px 0 -1px;transform:rotate(3deg);border-radius:29px;background:#f4f4ee;box-shadow:0 4px 13px #53604a0d;z-index:-1}
+.practice-sheet{background:#fffffd;border-radius:29px;box-shadow:0 8px 28px #37432a13;padding:clamp(24px,4vw,48px);color:#293f2f}.practice-tools{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:clamp(22px,4vh,40px)}
+.practice-progress{display:flex;gap:7px;width:53%}.practice-progress span{height:5px;border-radius:3px;flex:1;background:#d7dacf}.practice-progress [data-step=complete]{background:#344f38}.practice-progress [data-step=current]{background:linear-gradient(90deg,#344f38 60%,#d7dacf 60%)}
+.pause-practice{display:grid;place-items:center;background:#dee1d6;color:#425042;width:30px;height:30px;border-radius:50%}.practice-kicker,.practice-options legend{font:600 .75rem/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em}.practice-kicker span{color:#747d70}
+.student .practice-sheet h2{font-family:inherit;font-weight:530;font-size:clamp(1.52rem,2.6vw,2.5rem);line-height:1.19;letter-spacing:-.045em;color:#263d2c;margin:12px 0 24px}
+.practice-options{padding:0;margin:0;border:0;min-width:0}.practice-options legend{color:#677261;margin-bottom:9px}.practice-options label{display:flex;align-items:center;gap:12px;padding:8px 3px;min-height:39px;border-radius:8px;cursor:pointer}.practice-options input{width:18px;height:18px;accent-color:#334f39;flex:none;margin:0}.practice-options .correct{color:#245828;font-weight:650}.practice-options .incorrect{color:#8f4139}
+.practice-feedback{font-size:.9rem;line-height:1.5;background:#f0f5e9;padding:10px 13px;border-radius:10px;margin:12px 0}
+.practice-sheet footer{display:flex;align-items:center;justify-content:flex-end;gap:15px;margin-top:clamp(17px,3vh,31px)}.next-step,.prev-step{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:10px 17px;border-radius:10px;color:#293e27;font-weight:600;min-height:41px}.next-step{background:#b6ef88;border:1px solid #a7db7c}.prev-step:disabled{opacity:.35}
+@media(max-width:720px){
+.scene-chat{padding:6px 6px 78px}.chat-workspace{display:block}.chat-panel{height:100%;padding:14px 12px;border-radius:15px}.chat-rail{display:none;position:absolute;inset:0 auto 0 0;width:min(79vw,270px);z-index:5}.chat-rail.open{display:flex}.rail-toggle{display:inline-flex;padding:8px}.rail-scrim{display:block;position:absolute;inset:0;z-index:4;border-radius:15px;background:#14172638}.practice-studio{padding:14px 21px 16px}.practice-header label{gap:5px}.practice-stack:before{transform:rotate(2deg)}
+}
+@media(max-height:580px){.greeting-mascot{width:38px;height:38px;margin-bottom:6px}.greeting-mascot .conversation-mascot{width:34px}.chat-welcome{padding:0}.chat-panel{gap:5px}.chat-panel.is-empty .tutor-prompt textarea{min-height:38px}.scene-chat{overflow:auto}.chat-workspace{min-height:275px}}

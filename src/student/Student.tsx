@@ -6,7 +6,7 @@ import ThinkingState from "../vendor/ui/ThinkingState";
 import StreamingText from "../vendor/ui/StreamingText";
 import {validateFile,readAttachment,fileHint} from "./attachments";
 import "../vendor/ui/theme.css";
-import {AudioLines,MessageCircle,PencilRuler,GraduationCap,Mic,MicOff,Send,Volume2,Moon,Sun,Settings2,BookOpen,Power,Plus} from "lucide-react";
+import {AudioLines,MessageCircle,PencilRuler,GraduationCap,Search,PanelLeft,Volume2,Moon,Sun,Settings2,BookOpen,Power,Plus,LibraryBig} from "lucide-react";
 import {answerMotion,type AnswerCue} from "./motion";
 import {FractionBoard} from "../components/FractionBoard";
 import {course,grade,type Workspace,type TurnOutput,type Language} from "../model";
@@ -28,6 +28,20 @@ export function Student({workspace:w,account,teacher,shelf}:{workspace:Workspace
   const [tab,setTab]=useState<Tab>("Talk");
   const [settings,setSettings]=useState(false),[sleep,setSleep]=useState(false),[lang,setLang]=useState<Language>("en");
   const [turns,setTurns]=useState<Turn[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false);
+  const [archive,setArchive]=useState<{id:number;turns:Turn[]}[]>([]);
+  const [chatId,setChatId]=useState(0),nextChat=useRef(0);
+  const [search,setSearch]=useState(""),[railOpen,setRailOpen]=useState(false);
+  const conversations=[...(turns.length?[{id:chatId,turns}]:[]),...archive].sort((a,b)=>b.id-a.id);
+  function switchChat(id?:number){
+    if(locked.current)return;
+    setRailOpen(false);
+    if(id===chatId)return;
+    const target=archive.find(item=>item.id===id);
+    if(id!==undefined&&!target)return;
+    voice.stop();voice.setError("");setCue(undefined);setFile(undefined);setFileError("");setDraft("");
+    setArchive(previous=>[...(turns.length?[{id:chatId,turns}]:[]),...previous.filter(item=>item.id!==id)]);
+    setTurns(target?.turns??[]);setChatId(target?.id??++nextChat.current);
+  }
   const [cue,setCue]=useState<AnswerCue>();
   const [file,setFile]=useState<File>();
   const [fileError,setFileError]=useState("");
@@ -69,16 +83,29 @@ export function Student({workspace:w,account,teacher,shelf}:{workspace:Workspace
         <span className="talk-signal">{busy?<span className="pending-dots" aria-hidden="true">•••</span>:<VoiceWave corners={art.corners} levels={voice.levels} active={voice.state==="listening"||voice.state==="speaking"}/>}</span>
         <span>{busy?"Thinking…":voice.state==="opening"?"Cancel microphone":voice.state==="listening"?"Stop listening":voice.state==="speaking"?"Stop speaking":"Start talking"}</span>
       </button></div></section>:
-    name==="Chat"?<section className="chat-page"><div className="section-title"><h1>Chat</h1><button className="subtle" onClick={e=>navigate("Canvas",e.currentTarget)}><PencilRuler size={16}/>Canvas</button></div>
-      <div className="chat-scroll"><div className="thread">{!turns.length&&<div className="chat-empty"><MessageCircle size={28}/><h2>Ask your tutor.</h2><p>Start with a question from class.</p><button onClick={()=>void send("Are 1/2 and 2/4 equivalent?")}>Compare two fractions</button></div>}
+    name==="Chat"?<section className="chat-workspace" aria-label="Tutor chat">
+      {railOpen&&<button className="rail-scrim" aria-label="Close chat sidebar" onClick={()=>setRailOpen(false)}/>}
+      <aside className={"chat-rail"+(railOpen?" open":"")} aria-label="Chat sidebar">
+        <div className="rail-title"><span className="rail-mark"><MessageCircle size={17}/></span>Study room</div>
+        <label className="chat-search"><Search size={15}/><input aria-label="Search chats" placeholder="Search chats" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <button className="rail-link" onClick={()=>{setRailOpen(false);voice.stop();shelf();}}><LibraryBig size={17}/>Lessons</button>
+        <button className="rail-link" onClick={e=>{setRailOpen(false);navigate("Canvas",e.currentTarget);}}><PencilRuler size={17}/>Canvas</button>
+        <div className="rail-history"><h2>Recent chats</h2>
+        {conversations.filter(c=>c.turns.some(t=>t.q.toLowerCase().includes(search.trim().toLowerCase()))).map(c=><button key={c.id} disabled={busy} aria-current={c.id===chatId?"page":undefined} title={c.turns[0].q} onClick={()=>switchChat(c.id)}><MessageCircle size={14}/><span>{c.turns[0].q}</span></button>)}
+        {!conversations.length?<p>Your chats will appear here.</p>:!conversations.some(c=>c.turns.some(t=>t.q.toLowerCase().includes(search.trim().toLowerCase())))&&<p>No matching chats.</p>}</div>
+      </aside>
+      <div className={"chat-panel"+(turns.length?"":" is-empty")}>
+        <header className="chat-top"><button className="rail-toggle" aria-label="Open chat sidebar" aria-expanded={railOpen} onClick={()=>setRailOpen(true)}><PanelLeft size={18}/></button><span className="tutor-chip"><span/>TR Tutor</span><button className="new-chat" disabled={busy} onClick={()=>{switchChat();document.querySelector<HTMLTextAreaElement>(".chat-panel textarea")?.focus();}}><Plus size={15}/>New chat</button></header>
+        {!turns.length&&<div className="chat-welcome"><div className="greeting-mascot"><VoiceArt art={art} state="idle" small/></div><h1>{w.firstName?"Hello, "+w.firstName+".":"Hello, learner."}<br/>What shall we <em>learn today?</em></h1></div>}
+        {turns.length>0&&<div className="chat-scroll"><div className="thread">
       {turns.map((t,i)=><article key={i}><div className="bubble user-bubble">{t.file&&<small className="file-label">{t.file.name}</small>}<MathText text={t.q}/></div><div className="tutor-line"><VoiceArt art={art} small state={!t.a&&!t.error?"thinking":"idle"} cue={visible&&t.id===cue?.turn?cue:undefined}/><span>TR Tutor</span></div>
-        <div className="bubble reply">{t.a?<><StreamingText text={t.a.text} animate={i===turns.length-1}/>{t.a.visual&&<FractionBoard interactive/>}{/\bosmosis\b/i.test(t.q)&&<Osmosis/>}{t.a.source&&<small>{t.a.source}</small>}<button aria-label="Read answer aloud" className="read-aloud" onClick={()=>voice.speak(t.a!.text,lang)}><Volume2 size={16}/></button></>:t.error?<><p role="alert">{t.error}</p><button onClick={()=>void send(t.q,false,t.file)}>Retry question</button></>:<ThinkingState pending active={t.file?"Reading your file":"Thinking"} rows={[{primary:t.file?t.file.name:"Preparing a lesson response"}]}/>}</div></article>)}<div ref={visible?bottom:undefined}/></div></div>
+        <div className="bubble reply">{t.a?<><StreamingText text={t.a.text} animate={i===turns.length-1}/>{t.a.visual&&<FractionBoard interactive/>}{/\bosmosis\b/i.test(t.q)&&<Osmosis/>}{t.a.source&&<small>{t.a.source}</small>}<button aria-label="Read answer aloud" className="read-aloud" onClick={()=>voice.speak(t.a!.text,lang)}><Volume2 size={16}/></button></>:t.error?<><p role="alert">{t.error}</p><button onClick={()=>void send(t.q,false,t.file)}>Retry question</button></>:<ThinkingState pending active={t.file?"Reading your file":"Thinking"} rows={[{primary:t.file?t.file.name:"Preparing a lesson response"}]}/>}</div></article>)}<div ref={visible?bottom:undefined}/></div></div>}
       {voice.heard||voice.error?<p role="status">{voice.error||voice.heard}</p>:null}
       {fileError&&<p role="alert">{fileError}</p>}
       <PromptBar draft={draft} setDraft={setDraft} attachment={file?.name} onRemove={()=>{setFile(undefined);setFileError("");}} onChoose={next=>{
         try{validateFile(next);setFile(next);setFileError("");}catch(e){setFileError(e instanceof Error?e.message:"Unsupported file.");}
       }} onCanvas={el=>navigate("Canvas",el)} onSend={()=>void send(draft,false,file)} busy={busy} listening={voice.state!=="idle"} meter={<VoiceWave corners={art.corners} levels={voice.levels} active/>} onMic={mic} language={lang} onLanguage={setLang}/>
-      </section>:name==="Canvas"?<Board read={w.readDrawing} busy={busy} ask={q=>{navigate("Chat");void send(q);}}/>:<Quiz workspace={w}/>}</div>;
+      </div></section>:name==="Canvas"?<Board read={w.readDrawing} busy={busy} ask={q=>{navigate("Chat");void send(q);}}/>:<Quiz workspace={w}/>}</div>;
   }
   const nav=<nav className="island" aria-label="Study modes">{tabs.map(([label,Icon])=><button key={label} className={tab===label?"selected":""} aria-current={tab===label?"page":undefined} onClick={e=>navigate(label,e.currentTarget)}><Icon size={18}/><span>{label}</span></button>)}</nav>;
   return <div className="student">{sleep?<Clock wake={()=>setSleep(false)}/>:<>

@@ -77,7 +77,7 @@ export default function PromptBar({
   onChoose:(file:File)=>void;onCanvas:(el:HTMLElement)=>void;onSend:()=>void;
   busy:boolean;listening:boolean;meter:React.ReactNode;onMic:()=>void;language:"en"|"rw"|"both";onLanguage:(v:"en"|"rw"|"both")=>void;
 }){
-  const pill=true, tall=false;
+  const pill=false, tall=true;
   const model=LANGUAGES.find(m=>m.key===language)!;
   const picker=useRef<HTMLInputElement>(null);
   const plus=useRef<HTMLButtonElement>(null);
@@ -392,7 +392,7 @@ export default function PromptBar({
 
       {/* ── composer ───────────────────────────────────── */}
       <div
-        className={`relative isolate flex flex-col overflow-hidden border border-line bg-surface shadow-card transition-[border-color,border-radius] duration-150 focus-within:border-line-strong ${
+        className={`study-composer relative isolate flex flex-col overflow-hidden border border-line bg-surface shadow-card transition-[border-color,border-radius] duration-150 focus-within:border-line-strong ${
           tall ? "gap-2.5 p-3.5" : "gap-1.5 p-1.5"
         } ${
           pill ? (attachments.length > 0 || wide ? "rounded-[24px]" : "rounded-full") : tall ? "rounded-[22px]" : "rounded-[14px]"
