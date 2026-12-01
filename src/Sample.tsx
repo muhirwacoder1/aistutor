@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { examples } from "../packages/protocol/sample";
 import { curriculumAnswer } from "../services/models/curriculum";
+import {browserTranscribe} from "./student/transcribe";
 import { Room } from "./Room";
 import type { Language, TurnOutput, ReviewItem, Role, Exercise, Mark } from "./model";
 
@@ -20,6 +21,7 @@ export function Sample({ account }: { account?:ReactNode }) {
   const [marks,setMarks]=useState<Mark[]>([]);
   const [rows,setRows]=useState<(ReviewItem&{language:"en"|"rw"})[]>(() => examples.map(e=>({...e,id:e.fixtureId,status:"published",language:"en"})));
   return <Room key={role} changeRole={setRole} account={account} workspace={{sample:true, role,
+    transcribe:browserTranscribe,
     synthesize:live?async text=>(await trial("speech",{text})).arrayBuffer():undefined,
     readDrawing:live?async image=>(await (await trial("drawing",{image})).json()).text:undefined,
     askFile:live?(text,language,file)=>askLive(text,language,file):undefined, assignments:assigned,marks,

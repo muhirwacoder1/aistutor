@@ -31,6 +31,8 @@ The trial ranks up to 12 recent published pages plus 6 in-scope keyword matches,
 
 Run `npm run preview:openrouter` and enter the OpenRouter test key at the hidden prompt. This runs the review on 127.0.0.1:4281 with server-side calls for lesson answers, Canvas transcription, file answers and HeyGen speech. The test key lives in the server process. The static hosted sample has no server credentials.
 
-Speech input uses browser recognition. A partial transcript is submitted when recognition ends or when Stop listening is pressed. Playback is unlocked when the user starts listening, so delayed API responses can play. Cancelling playback or leaving the screen stops pending audio. Check voice input with a real microphone on the target browser.
+Speech input records the microphone and transcribes locally with Whisper Tiny in a browser worker. A pause submits the recording, and Stop listening submits it immediately. The initial use downloads the model and later uses the browser cache. Playback is unlocked when the user starts listening, so delayed API responses can play. Cancelling playback or leaving the screen stops pending audio. Check voice input with a real microphone on the target browser.
 
-Verification used simulated recognition emitting a partial transcript followed by end, with live OpenRouter model calls and real Web Audio playback. The returned HeyGen buffer played for 10.19 seconds, completed normally and returned the tutor to idle.
+Verification fed a synthetic spoken question through the real MediaRecorder, mono WAV conversion and Whisper worker in both development and built previews. Both correctly transcribed “Why are two quarters equal to one half?”. The built preview generated a real tutor answer and played a 16.89-second HeyGen reply to completion.
+
+The four original OpenRouter models are still used for classification, retrieval, answering and speech output. Audio input uses free browser inference because a live trial of the free Nano Omni endpoint returned HTTP 402 requiring at least $0.50 balance for audio input. English was tested. Recognition accuracy in Kinyarwanda requires evaluation.
