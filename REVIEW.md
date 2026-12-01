@@ -2,7 +2,7 @@
 
 The private review opens in sample mode. The Settings button opens artwork import, answer language, curriculum materials, the sample teacher workspace, and sleep.
 
-The supplied mascot and voice animation are bundled in the review. Open Chat, choose **+ → Add photos & files**, select a file, and send it with a question. The review extracts a cited passage from a PDF with selectable text, a plain-text or Markdown document, or an image with printed English text. File limit is 5 MB. Photo recognition runs in the browser. In a connected student workspace, the file question and matching passage go to the authenticated Convex tutor action.
+The tutor uses the original mascot’s neutral face. Its gaze changes while a reply is pending, then it jumps once when the answer arrives. An explicit affirmative or negative reply adds a small nod or head shake. The five coloured bars in the microphone button follow the live audio signal. Open Chat, choose **+ → Add photos & files**, select a file, and send it with a question. The review extracts a cited passage from a PDF with selectable text, a plain-text or Markdown document, or an image with printed English text. File limit is 5 MB. Photo recognition runs in the browser. In a connected student workspace, the file question and matching passage go to the authenticated Convex tutor action.
 
 ## Try the review
 

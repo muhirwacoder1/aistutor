@@ -71,11 +71,11 @@ function parseToken(draft: string): { kind: "at" | "slash"; query: string; start
 }
 
 export default function PromptBar({
-  draft,setDraft,attachment,onRemove,onChoose,onCanvas,onSend,busy,listening,onMic,language,onLanguage,
+  draft,setDraft,attachment,onRemove,onChoose,onCanvas,onSend,busy,listening,meter,onMic,language,onLanguage,
 }:{
   draft:string;setDraft:(s:string)=>void;attachment?:string;onRemove:()=>void;
   onChoose:(file:File)=>void;onCanvas:(el:HTMLElement)=>void;onSend:()=>void;
-  busy:boolean;listening:boolean;onMic:()=>void;language:"en"|"rw"|"both";onLanguage:(v:"en"|"rw"|"both")=>void;
+  busy:boolean;listening:boolean;meter:React.ReactNode;onMic:()=>void;language:"en"|"rw"|"both";onLanguage:(v:"en"|"rw"|"both")=>void;
 }){
   const pill=true, tall=false;
   const model=LANGUAGES.find(m=>m.key===language)!;
@@ -529,7 +529,7 @@ export default function PromptBar({
           {/* dictation */}
           <button
             type="button"
-            aria-label={listening ? "Stop dictation" : "Start dictation"}
+            aria-label={listening ? "Stop audio" : "Start dictation"}
             aria-pressed={listening}
             onClick={onMic} disabled={busy}
             className={`flex size-7 shrink-0 items-center justify-center transition-[background-color,color,transform] duration-150 active:scale-[0.94] ${
@@ -537,15 +537,7 @@ export default function PromptBar({
             } ${listening ? "bg-accent-tint text-accent-ink" : "text-ink-3 hover:bg-hover hover:text-ink"} ${wide ? "col-start-4 row-start-2" : "col-start-4 row-start-1"}`}
           >
             {listening ? (
-              <span className="flex h-3.5 items-center gap-[2.5px]">
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className="w-[2.5px] rounded-full bg-current"
-                    style={{ height: "100%", animation: `eq-bounce 900ms ease-in-out ${i * 150}ms infinite` }}
-                  />
-                ))}
-              </span>
+              <span className="prompt-signal">{meter}</span>
             ) : (
               <Icon size={15} strokeWidth={2}><g><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" /></g></Icon>
             )}
