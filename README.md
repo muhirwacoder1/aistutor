@@ -1,0 +1,29 @@
+# TR Tutor · Study Room
+
+A hosted React application with a Clerk sign-in and Convex Cloud backend. The student workspace includes lesson questions with page citations, a lesson shelf and an interactive fraction diagram. The teacher workspace imports PDFs or pasted text and reviews pages before publication.
+
+## Deploy the authenticated app
+
+1. In Clerk, create or select the TR application and activate its Convex integration. Copy the Frontend API URL and publishable key. Keep production and development instances paired with their respective Convex deployments.
+2. In your TR Convex Cloud deployment, set CLERK_JWT_ISSUER_DOMAIN to the Clerk Frontend API URL. From this project, run npm ci and npx convex deploy with the TR project's production deployment selected. In CI use CONVEX_DEPLOY_KEY as a private build secret.
+3. On the static host, set VITE_CONVEX_URL to the production deployment HTTPS URL ending in .convex.cloud and VITE_CLERK_PUBLISHABLE_KEY to the matching public key. Run npm run build and publish dist. Configure the website domain for your Clerk instance. No app server, container or Docker is required.
+4. Sign in as an adult tester. An operator grants membership by running school:enroll in the Convex dashboard with {"subject":"user_FROM_CLERK","role":"teacher","schoolCode":"tr-pilot","schoolName":"TR Pilot"}. Enroll a second adult tester as student with the same school code. The app cannot grant its own roles.
+5. As a teacher, import a lesson and publish a page. As the student, open Lesson shelf and ask about that page. Returning the page to review removes it from subsequent tutor searches.
+
+VITE_TR_GRADE and VITE_TR_COURSE optionally set the active grade and course, with defaults P4 and Mathematics. A deployment with neither service setting opens a clearly labeled interactive sample. Sample questions and edits live only in the current tab. A partially configured deployment shows a configuration error. The student-facing tutor extracts answers from published school content. The learner workspace is intended for adult pilot testing until the project's consent, safeguarding and school deployment requirements are complete.
+
+## Gemini connection
+
+The hosted learner workspace calls school:askGemini, a Convex action. Set GEMINI_API_KEY as a private Convex environment variable. GEMINI_MODEL optionally selects a model, with gemini-3.5-flash-lite as the default. No browser key or Gemini npm dependency is required. The action sends the question and the selected published lesson excerpt to Google. It validates the quoted passage against that lesson and saves the response only after rechecking school membership and publication status. If Gemini is unavailable, the tutor returns the published lesson extract. The original school:ask mutation remains available to existing clients.
+
+After saving the key, push to the selected cloud deployment and run the operator-only school:checkGemini action. A successful response is {"ok":true,"model":"gemini-3.5-flash-lite"}. This confirms an actual provider response. The sample workspace continues to use its bundled lesson responses. Sign in with a student membership and publish a relevant lesson to use Gemini in the classroom.
+
+## Validate
+
+Use npm run check for TypeScript, tenant and role checks, tutor checks, and the production web build. PDF import keeps the physical page offset and extracts selectable text in the browser. Only reviewed text and metadata are used for learner answers. Imported pages enter the review queue first. Signed-in questions are saved under the authenticated school membership. The question box supports English, Kinyarwanda, and bilingual hints. Source quotations remain in their uploaded language.
+
+See THIRD_PARTY_NOTICES.md for the component and typeface credits.
+
+## Cloudflare deployment
+
+The frontend can run on Cloudflare Workers. The static hosting adapter reads two public runtime bindings, TR_CONVEX_URL and TR_CLERK_PUBLISHABLE_KEY, and serves them from /tr-config.js. The chosen 250tutor deployment is https://careful-mastiff-961.convex.cloud. The Worker keeps the sample accessible while waiting for Clerk. Setting both public values activates the signed-in path without rebuilding the frontend. In a separate static host build, use the VITE_ variables above. The worker holds no lesson, session or school data. After npm run build, node hosting/make-worker.mjs dist /tmp/tr-worker.mjs produces a single ES module for Cloudflare's module upload API.

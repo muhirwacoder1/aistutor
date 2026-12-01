@@ -1,0 +1,37 @@
+{
+  "name": "tr-tutor-study-room",
+  "private": true,
+  "type": "module",
+  "version": "0.3.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run && vite build"
+  },
+  "dependencies": {
+    "@clerk/react": "^6.19.4",
+    "@types/katex": "^0.16.8",
+    "convex": "1.51.0",
+    "distortion-waves": "^0.1.0",
+    "katex": "^0.19.1",
+    "lucide-react": "0.575.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "unpdf": "^1.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "convex-test": "0.0.73",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}
