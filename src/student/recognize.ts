@@ -12,13 +12,19 @@ export async function recognize(file:File){
     canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
     const context=canvas.getContext("2d")!;context.fillStyle="white";context.fillRect(0,0,canvas.width,canvas.height);
     context.drawImage(image,0,0,canvas.width,canvas.height);
-    const lang=await fetch(english);
-    if(!lang.ok)throw Error("The photo reader could not load. Please try again.");
-    const data=new Uint8Array(await lang.arrayBuffer());
-    const worker=await createWorker([{code:"eng",data}],OEM.LSTM_ONLY,{
-      workerPath:workerURL,corePath:coreURL,workerBlobURL:false,errorHandler:()=>{},
-    });
-    try{return (await worker.recognize(canvas)).data.text.trim();}
-    finally{await worker.terminate();}
+    const langPath=new URL(".",new URL(english,window.location.href)).href;
+    let worker:Awaited<ReturnType<typeof createWorker>>|undefined;
+    let ended=false;
+    let rejectFailure:(reason:Error)=>void=()=>{};
+    const failure=new Promise<never>((_,reject)=>{rejectFailure=reject;});
+    const timeout=window.setTimeout(()=>rejectFailure(Error("Photo reading timed out. Try a smaller, clearer photo.")),45000);
+    const process=async()=>{
+      worker=await createWorker("eng",OEM.LSTM_ONLY,{workerPath:workerURL,corePath:coreURL,langPath,workerBlobURL:false,
+        errorHandler:()=>rejectFailure(Error("The photo could not be read. Try a clearer image or a text document."))});
+      if(ended){await worker.terminate();return "";}
+      return (await worker.recognize(canvas)).data.text.trim();
+    };
+    try{return await Promise.race([process(),failure]);}
+    finally{ended=true;clearTimeout(timeout);if(worker)await worker.terminate();}
   }finally{image.close();}
 }
