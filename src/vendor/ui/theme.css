@@ -1,0 +1,16 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./*.tsx";
+@theme {
+  --color-surface:#ffffff;--color-ink:#292630;--color-ink-2:#534d60;--color-ink-3:#686171;
+  --color-inset:#f7f5f8;--color-field:#f1edf5;--color-hover:#f2edf8;--color-hover-2:#ebe4f3;
+  --color-line:#ded9e4;--color-line-strong:#b5aabd;--color-accent:#8061bb;--color-accent-ink:#523278;
+  --color-accent-tint:#f2e9ff;--color-canvas:#f9f7fa;--color-green:#398258;--color-orange:#af6932;
+  --shadow-raised:0 5px 25px #39313b26;--shadow-card:0 1px 7px #39313b10;
+  --shadow-hairline:0 0 0 1px #29223017;--radius-chip:7px;--radius-card:12px;
+}
+.student{--surface:white;--ink-2:#534d60;--ink-3:#686171;--accent:#8061bb;--canvas:#faf9f7;--line-strong:#beb4c5}
+@keyframes pop-in{from{opacity:0;transform:translateY(3px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+@keyframes eq-bounce{50%{transform:scaleY(.35)}}
+@keyframes word-in{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}

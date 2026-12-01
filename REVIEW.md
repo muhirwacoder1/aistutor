@@ -2,16 +2,7 @@
 
 The private review opens in sample mode. The Settings button opens artwork import, answer language, curriculum materials, the sample teacher workspace, and sleep.
 
-Choose **Workspace settings → Load artwork** and select your unzipped assets folder. The picker looks inside subfolders for **Mascot.svg** and **talking animation.svg**, and remembers both images in the current browser. To bundle the SVGs for every visitor, run the following from the extracted review source on your Mac.
-
-```bash
-cd "$HOME/Downloads/TR_Tutor_Review"
-bash import-artwork.sh "$HOME/Downloads/TR_Tutor/assets"
-npm ci
-npm run check
-```
-
-The build is in dist. The commands build a separate review copy. The existing Cloudflare Worker continues serving its previously deployed build.
+The supplied mascot and voice animation are bundled in the review. Open Chat, choose **+ → Add photos & files**, select a file, and send it with a question. The review extracts a cited passage from a PDF with selectable text, a plain-text or Markdown document, or an image with printed English text. File limit is 5 MB. Photo recognition runs in the browser. In a connected student workspace, the file question and matching passage go to the authenticated Convex tutor action.
 
 ## Try the review
 

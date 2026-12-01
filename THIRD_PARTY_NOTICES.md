@@ -1,6 +1,6 @@
 # Third-party components
 
-ContextCards is adapted from slev12397/beautiful-ui, components/primitives/ContextCards.tsx. The source list receives actual lesson excerpts. The tutor composer and review controls adapt the gallery’s Prompt Bar and approval patterns. BorderBeam and its supporting modules in src/vendor/beam are sourced from Jakubantalik/Libraries.dev, packages/border-beam/src, version 1.5.0.
+ContextCards is adapted from slev12397/beautiful-ui, components/primitives/ContextCards.tsx. The source list receives actual lesson excerpts. PromptBar, ThinkingState, StreamingText, Flowchart and RecordsTable adapt the supplied Beautiful UI components for file questions, tutor status, answers, osmosis and class results. Navigation uses Libraries.dev Distortion Waves. Photo reading uses Tesseract.js and English trained data. BorderBeam and its supporting modules in src/vendor/beam are sourced from Jakubantalik/Libraries.dev, packages/border-beam/src, version 1.5.0.
 
 ```text
 MIT License

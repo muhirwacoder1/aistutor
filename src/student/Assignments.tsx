@@ -1,3 +1,4 @@
+import RecordsTable from "../vendor/ui/RecordsTable";
 import {useState,type FormEvent} from "react";
 import {grade,course,type Workspace} from "../model";
 export function Assignments({w}:{w:Workspace}){
@@ -17,6 +18,6 @@ export function TeacherQuizzes({w}:{w:Workspace}){
   return <section className="teacher-quizzes"><div className="row-between"><h2>Class quizzes</h2><button className="outline-btn" onClick={()=>setOpen(!open)}>{open?"Close":"Create exercise"}</button></div>
     {open&&<form className="import-panel" onSubmit={publish}><strong>Assign to {grade} · {course}</strong><label>Topic<input name="title" required maxLength={100}/></label><label>Question<textarea name="question" required maxLength={500}/></label>{[0,1,2].map(i=><label key={i}>Choice {i+1}<input name={"c"+i} required maxLength={160}/></label>)}<label>Correct choice<select name="correct">{[0,1,2].map(i=><option key={i} value={i}>{i+1}</option>)}</select></label><button className="dark-btn" disabled={busy}>Publish exercise</button></form>}
     {info&&<p role="status">{info}</p>}
-    <h3>Student progress</h3>{groups.size?<><small>Based on the latest 100 class submissions.</small><table><thead><tr><th>Student</th><th>Course</th><th>Correct</th><th>Observation</th></tr></thead><tbody>{Array.from(groups,([key,r])=><tr key={key}><td>{r.name}</td><td>{r.course}</td><td>{r.correct} / {r.total}</td><td>{r.correct===r.total?"Answered each exercise correctly":r.correct===0?"Needs practice on these exercises":"Some exercises need review"}</td></tr>)}</tbody></table></>:<p>Scores appear here when students submit an assigned exercise.</p>}
+    <h3>Student progress</h3>{groups.size?<><small>Based on the latest 100 class submissions.</small><RecordsTable rows={Array.from(groups,([id,r])=>({id,...r}))}/></>:<p>Scores appear here when students submit an assigned exercise.</p>}
   </section>;
 }

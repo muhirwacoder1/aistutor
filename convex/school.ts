@@ -300,3 +300,18 @@ export const recentMarks=query({
     return rows.map(({student,name,course,topic,correct})=>({student,name,course,topic,correct}));
   },
 });
+
+export const askFile = action({
+  args:{question:v.string(),language:v.union(v.literal("en"),v.literal("rw"),v.literal("both")),name:v.string(),page:v.number(),text:v.string()},
+  returns:v.object({text:v.string(),source:v.string(),visual:v.null()}),
+  handler:async(ctx,a):Promise<{text:string;source:string;visual:null}>=>{
+    const member=await ctx.runQuery(api.school.whoAmI,{});
+    if(member?.role!=="student")throw new ConvexError("Student access required.");
+    if(!a.text.trim()||a.text.length>8000||!a.question.trim()||a.question.length>500||!a.name.trim()||a.name.length>110||!Number.isInteger(a.page)||a.page<1||a.page>80)throw new ConvexError("Invalid file question.");
+    const source=a.name+" · p. "+a.page;
+    const value=await geminiHint({text:a.question,language:a.language},{id:"attachment",title:a.name,page:a.page,excerpt:a.text,language:a.language==="rw"?"rw":"en"});
+    const result=JSON.parse(value);
+    if(typeof result.hint!=="string"||typeof result.quote!=="string"||!result.quote.trim()||!a.text.includes(result.quote))throw new ConvexError("Could not ground an answer in this file.");
+    return {text:result.hint.slice(0,240)+"\n\n“"+result.quote.slice(0,240)+"”",source,visual:null};
+  }
+});

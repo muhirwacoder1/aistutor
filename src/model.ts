@@ -10,6 +10,7 @@ export type Mark={student:string;name:string;course:string;topic:string;correct:
 export type Workspace = {
   assignments?:Assignment[]; marks?:Mark[]; assign?:(exercise:Exercise)=>Promise<void>; submit?:(id:string,choice:number)=>Promise<boolean>;
   firstName?:string; readDrawing?:(image:string)=>Promise<string>; sample: boolean; school: string; role: Role; rows: ReviewItem[];
+  askFile?:(question:string,language:Language,passage:{name:string;page:number;text:string})=>Promise<TurnOutput>;
   ask: (text: string, language: Language) => Promise<TurnOutput>;
   review: (row: ReviewItem) => Promise<void>;
   add: (batch: Batch) => Promise<number>;
