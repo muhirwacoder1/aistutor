@@ -20,7 +20,7 @@ Next rollout stages are custom topic generation and textbook exercises, a super-
 
 ## OpenRouter model trial
 
-Run `npm run test:openrouter` with `OPENROUTER_API_KEY` set in the terminal to exercise the four free model IDs against synthetic fractions material before deploying anything. It checks that a two-part question gets a numbered, cited response and that the speech API returns audio. The test makes five provider calls (classification, query embedding, page embeddings, answer, speech).
+Run `npm run test:openrouter` and enter the key at the hidden prompt (or use an existing `OPENROUTER_API_KEY` environment variable) to exercise the four free model IDs against synthetic fractions material before deploying anything. It checks that a two-part question gets a numbered, cited response and that the speech API returns audio. The test makes five provider calls (classification, query embedding, page embeddings, answer, speech).
 
 For the signed-in UI, use a separate Convex development deployment and test school with synthetic, nonpersonal content. Set two **server-side** environment variables in that deployment: `TR_TUTOR_PROVIDER=openrouter-test` and `OPENROUTER_API_KEY`. Point the review build at that staging deployment and its Clerk integration. The unsigned sample runs entirely in the browser. Removing the provider flag restores the existing Gemini path. A failed trial request does not switch to a paid model.
 
