@@ -3,6 +3,9 @@ import type {IncomingMessage,ServerResponse} from "node:http";
 import {testAnswer,testDrawing,testSpeech} from "../services/models/openrouter.ts";
 import {examples} from "../packages/protocol/sample.ts";
 import {turnInput} from "../packages/protocol/index.ts";
+import {Readable} from "node:stream";
+import {pipeline} from "node:stream/promises";
+import {voiceTurn,voiceInput} from "../services/models/voiceTurn.ts";
 import {z} from "zod";
 
 const file=z.object({name:z.string().min(1).max(110),page:z.number().int().min(1).max(80),text:z.string().min(1).max(8000)});
@@ -21,8 +24,16 @@ export function trialPreview():Plugin{
     }
     try{
       let size=0,body="";
-      for await(const chunk of req){size+=chunk.length;if(size>1_250_000)throw Error("Input too large.");body+=chunk.toString();}
+      for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/_tr_trial/talk'?2_050_000:1_250_000))throw Error("Input too large.");body+=chunk.toString();}
       const data=JSON.parse(body);
+      if(req.url==="/_tr_trial/talk"){
+        const controller=new AbortController();
+        res.once("close",()=>controller.abort());
+        const stream=await voiceTurn(voiceInput.parse(data),examples,controller.signal);
+        res.setHeader("Content-Type","text/event-stream");
+        await pipeline(Readable.fromWeb(stream as import("node:stream/web").ReadableStream<Uint8Array>),res);
+        return;
+      }
       if(req.url==="/_tr_trial/speech"){
         const {text}=z.object({text:z.string().trim().min(1).max(3000)}).parse(data);
         const audio=await testSpeech(text);
@@ -41,6 +52,7 @@ export function trialPreview():Plugin{
       }
       res.statusCode=404;res.end("Unknown trial route.");
     }catch(error){
+      if(res.destroyed||res.headersSent)return;
       const message=error instanceof Error?error.message:"Trial request failed.";
       res.statusCode=502;res.setHeader("Content-Type","application/json");
       res.end(JSON.stringify({error:message.replaceAll(process.env.OPENROUTER_API_KEY??"__absent__","[hidden]").slice(0,250)}));

@@ -25,6 +25,7 @@ const add = makeFunctionReference<"mutation",Batch&{grade:string;course:string;i
 const publish = makeFunctionReference<"mutation",{id:string;nextStatus:"pending"|"published"},ReviewItem>("school:publish");
 
 function Workspace({role,school,openRouterTest}:{role:Role;school:string;openRouterTest?:boolean}){
+  const {getToken,sessionClaims}=useAuth();
   const [cursor,setCursor]=useState<string|null>(null);
   const [previous,setPrevious]=useState<ReviewItem[]>([]);
   const paginationOpts={numItems:20,cursor};
@@ -37,7 +38,13 @@ function Workspace({role,school,openRouterTest}:{role:Role;school:string;openRou
   const {user}=useUser(),read=useAction(transcribe),tts=useAction(ttsRef);
   const fileTutor=useAction(fileRef),askTutor=useAction(ask),addPages=useMutation(add),publishPage=useMutation(publish);
   const rows=[...new Map([...previous,...page?.items??[]].map(r=>[r.id,r])).values()];
-  return <Room account={<UserButton/>} workspace={{role,school,transcribe:browserTranscribe,synthesize:openRouterTest?text=>tts({text}):undefined,askFile:(question,language,passage)=>fileTutor({question,language,...passage}),assignments,marks,assign:async exercise=>{await assign({...exercise,grade,course});},submit:(id,choice)=>submit({id,choice}),firstName:user?.firstName??undefined,readDrawing:image=>read({image}),sample:false,rows,busy:page===undefined,
+  return <Room account={<UserButton/>} workspace={{role,school,askAudio:async(input,signal)=>{
+    const token=await getToken(sessionClaims?.aud==='convex'?{}:{template:'convex'});
+    if(!token)throw Error('Sign in again to use Talk.');
+    const cloud=new URL(window.TR_CONFIG?.convexUrl || import.meta.env.VITE_CONVEX_URL);
+    cloud.hostname=cloud.hostname.replace(/\.convex\.cloud$/,'.convex.site');
+    return fetch(new URL('/talk',cloud),{method:'POST',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(input)});
+  },transcribe:browserTranscribe,synthesize:openRouterTest?text=>tts({text}):undefined,askFile:(question,language,passage)=>fileTutor({question,language,...passage}),assignments,marks,assign:async exercise=>{await assign({...exercise,grade,course});},submit:(id,choice)=>submit({id,choice}),firstName:user?.firstName??undefined,readDrawing:image=>read({image}),sample:false,rows,busy:page===undefined,
     more:page?.cursor?()=>{setPrevious(rows);setCursor(page.cursor);}:undefined,
     ask:(question,language)=>askTutor({question,language,grade,course}),
     review:async row=>{const result=await publishPage({id:row.id,nextStatus:row.status==="pending"?"published":"pending"});setPrevious(old=>old.map(r=>r.id===result.id?result:r));},

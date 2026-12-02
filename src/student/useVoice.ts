@@ -1,4 +1,7 @@
 import {useEffect,useRef,useState} from "react";
+import {StreamPlayback} from "./streamPlayback";
+import {playVoiceResponse} from "./audioTurn";
+type AudioReply=(wav:string,signal:AbortSignal)=>Promise<Response>;
 import {recordingWav} from "./recordVoice";
 import {silence,speechBands} from "./motion";
 
@@ -18,6 +21,8 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
   const revision=useRef(0),recognition=useRef<Recognition|null>(null),stream=useRef<MediaStream|null>(null);
   const playbackContext=useRef<AudioContext|null>(null),playbackSource=useRef<AudioBufferSourceNode|null>(null);
   const recorder=useRef<MediaRecorder|null>(null),recordTimer=useRef(0),recordLimit=useRef(0);
+  const voiceRequest=useRef<AbortController|null>(null);
+  const streaming=useRef<StreamPlayback|null>(null);
   const finishTranscript=useRef<(()=>void)|null>(null);
   const context=useRef<AudioContext|null>(null),frame=useRef(0),pulseTimer=useRef(0),measuring=useRef(false);
   function quiet(){clearTimeout(pulseTimer.current);setLevels(silence);}
@@ -29,12 +34,14 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
     pulseTimer.current=window.setTimeout(()=>setLevels(silence),Math.min(250,70+chars*14));
   }
   function stop(){
+    revision.current++;
+    voiceRequest.current?.abort();voiceRequest.current=null;
+    streaming.current?.clear();streaming.current=null;
     clearInterval(recordTimer.current);clearTimeout(recordLimit.current);
     const rec=recorder.current;recorder.current=null;
     if(rec){rec.ondataavailable=null;rec.onstop=null;rec.onerror=null;if(rec.state!=="inactive")rec.stop();}
     setProgress("");
     finishTranscript.current=null;
-    revision.current++;
     const r=recognition.current;recognition.current=null;
     if(r){r.onstart=null;r.onend=null;r.onresult=null;r.onerror=null;r.abort();}
     cancelAnimationFrame(frame.current);measuring.current=false;
@@ -45,7 +52,7 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
   }
   useEffect(()=>()=>{stop();void playbackContext.current?.close().catch(()=>{});playbackContext.current=null;},[]);
   function unlockPlayback(){
-    if(!synthesize)return;
+
     if(!playbackContext.current||playbackContext.current.state==="closed")playbackContext.current=new AudioContext();
     void playbackContext.current.resume().catch(()=>{});
   }
@@ -78,7 +85,36 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
       followAudio(analyser,audio,id);
     }catch{/* When recognition holds the microphone exclusively, transcript events drive the bars. */}
   }
-  async function recordQuestion(language:"en"|"rw"|"both",onText:(text:string)=>void){
+  async function playTurn(wav:string,reply:AudioReply,onAnswer:(text:string)=>void,id:number){
+    const controller=new AbortController();voiceRequest.current=controller;
+    const output=playbackContext.current!;
+    const analyser=output.createAnalyser();analyser.fftSize=1024;analyser.connect(output.destination);
+    let playing=false,finished=false;
+    const player=new StreamPlayback(output,analyser,active=>{
+      if(revision.current!==id)return;
+      playing=active;
+      if(active)setState("speaking");
+      else if(finished)stop();
+    });
+    streaming.current=player;
+    try{
+      await output.resume();
+      const response=await reply(wav,controller.signal);
+      if(controller.signal.aborted){await response.body?.cancel();return;}
+      followAudio(analyser,output,id);
+      const answer=await playVoiceResponse(response,bytes=>{
+        if(id===revision.current)player.append(bytes,24000);
+      },text=>{if(id===revision.current)setHeard(text);});
+      if(id!==revision.current)return;
+      onAnswer(answer);finished=true;
+      if(!playing)stop();
+    }finally{
+      // Queued nodes must remain connected until their scheduled audio ends.
+      if(controller.signal.aborted)analyser.disconnect();
+      else controller.signal.addEventListener("abort",()=>analyser.disconnect(),{once:true});
+    }
+  }
+  async function recordQuestion(language:"en"|"rw"|"both",onText:(text:string)=>void,reply?:AudioReply){
     stop();setError("");unlockPlayback();setState("opening");
     const id=revision.current;
     try{
@@ -96,7 +132,7 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
       function finish(){
         if(ending||id!==revision.current)return;ending=true;finishTranscript.current=null;
         clearInterval(recordTimer.current);clearTimeout(recordLimit.current);
-        setState("transcribing");rec.stop();mic.getTracks().forEach(track=>track.stop());stream.current=null;
+        setState(reply?"loading-audio":"transcribing");rec.stop();mic.getTracks().forEach(track=>track.stop());stream.current=null;
       }
       rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
       rec.onstop=()=>{
@@ -104,12 +140,18 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
         recorder.current=null;finishTranscript.current=null;
         clearInterval(recordTimer.current);clearTimeout(recordLimit.current);
         mic.getTracks().forEach(track=>track.stop());stream.current=null;
-        setState("transcribing");
+        setState(reply?"loading-audio":"transcribing");
         void (async()=>{
           try{
             if(voiced<3)throw Error("I didn’t hear a question. Check your microphone and try again.");
             const wav=await recordingWav(new Blob(chunks,{type:rec.mimeType}),audio);
             if(id!==revision.current)return;
+            if(reply){
+              cancelAnimationFrame(frame.current);
+              void audio.close().catch(()=>{});context.current=null;
+              await playTurn(wav,reply,onText,id);
+              return;
+            }
             const text=await transcribe!(wav,language,message=>{if(id===revision.current)setProgress(message);});
             if(id!==revision.current)return;
             stop();onText(text);
@@ -125,13 +167,13 @@ export function useVoice(synthesize?:(text:string)=>Promise<ArrayBuffer>,transcr
         const rms=Math.sqrt(samples.reduce((sum,value)=>sum+((value-128)/128)**2,0)/samples.length);
         const now=performance.now();
         if(rms>.012){lastVoice=now;voiced++;}
-        if((voiced>=3&&now-lastVoice>1800)||(!voiced&&now-started>12000))finish();
+        if((voiced>=3&&now-lastVoice>(reply?900:1800))||(!voiced&&now-started>12000))finish();
       },80);
       recordLimit.current=window.setTimeout(finish,44000);
     }catch(error){if(id===revision.current){stop();setError(error instanceof DOMException&&error.name==="NotAllowedError"?"Allow microphone access for this preview and try again.":"The microphone could not start. Check its connection and permissions.");}}
   }
-  function listen(language:string,onText:(text:string)=>void){
-    if(transcribe){void recordQuestion(language==="rw"?"rw":language==="both"?"both":"en",onText);return;}
+  function listen(language:string,onText:(text:string)=>void,reply?:AudioReply){
+    if(reply||transcribe){void recordQuestion(language==="rw"?"rw":language==="both"?"both":"en",onText,reply);return;}
     stop();setError("");
     const win=window as VoiceWindow,Ctor=win.SpeechRecognition??win.webkitSpeechRecognition;
     if(!Ctor){setError("Voice input is unavailable in this browser. Open Chat to type your question.");return;}

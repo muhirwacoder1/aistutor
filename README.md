@@ -12,6 +12,12 @@ A hosted React application with a Clerk sign-in and Convex Cloud backend. The st
 
 VITE_TR_GRADE and VITE_TR_COURSE optionally set the active grade and course, with defaults P4 and Mathematics. A deployment with neither service setting opens a clearly labeled interactive sample. Sample questions and edits live only in the current tab. A partially configured deployment shows a configuration error. The student-facing tutor extracts answers from published school content. The learner workspace is intended for adult pilot testing until the project's consent, safeguarding and school deployment requirements are complete.
 
+## Talk through OpenRouter
+
+Talk uses `openai/gpt-audio-mini` for audio input and streamed speech output. A pause or **Stop listening** sends the turn. The server includes the student's language, recent conversation and published lesson excerpts. The browser schedules the returned PCM packets as they arrive. OpenRouter bills this paid model per use.
+
+For the local preview, run `npm ci`, `npm run build` and `npm run preview:openrouter`. Enter the OpenRouter key at the hidden prompt, then open the printed URL. For signed-in Talk, set `OPENROUTER_API_KEY` on the matching Convex deployment and deploy the included Convex HTTP action and frontend. The frontend obtains a Clerk token before calling the deployment's `/talk` route. The chat provider setting is independent.
+
 ## Gemini connection
 
 The hosted learner workspace calls school:askGemini, a Convex action. Set GEMINI_API_KEY as a private Convex environment variable. GEMINI_MODEL optionally selects a model, with gemini-3.5-flash-lite as the default. No browser key or Gemini npm dependency is required. The action sends the question and the selected published lesson excerpt to Google. It validates the quoted passage against that lesson and saves the response only after rechecking school membership and publication status. If Gemini is unavailable, the tutor returns the published lesson extract. The original school:ask mutation remains available to existing clients.

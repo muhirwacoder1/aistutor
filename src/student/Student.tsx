@@ -71,13 +71,25 @@ export function Student({workspace:w,account,teacher,shelf}:{workspace:Workspace
     }}
     finally{if(version===request.current){locked.current=false;setBusy(false);}}
   }
-  function mic(){setCue(undefined);if(voice.state!=="idle")voice.finish();else void voice.listen(lang,text=>{if(active.current==="Chat"&&file&&!/^turn off[.!?]?$/i.test(text.trim()))setDraft(text);else void send(text,active.current==="Talk");});}
+  function mic(){
+    setCue(undefined);
+    if(voice.state!=="idle"){voice.finish();return;}
+    if(active.current==="Talk"){
+      const askAudio=w.askAudio;
+      if(!askAudio){voice.setError("Sign in to your student workspace or open the connected voice preview to use Talk.");return;}
+      const history=turns.filter(t=>t.a).slice(-4).map(t=>({question:t.q.slice(0,500),answer:t.a!.text.slice(0,1200)}));
+      voice.listen(lang,answer=>{
+        if(answer)setTurns(previous=>[...previous,{q:"Voice question",a:{text:answer,source:null,visual:null}}]);
+      },(audio,signal)=>askAudio({audio,language:lang,history,grade,course},signal));
+      return;
+    }
+    void voice.listen(lang,text=>{if(active.current==="Chat"&&file&&!/^turn off[.!?]?$/i.test(text.trim()))setDraft(text);else void send(text,active.current==="Talk");});}
   const phase=busy?"thinking":voice.state,last=turns.at(-1);
   function scene(name:Tab,visible:boolean){
     return <div aria-hidden={!visible} inert={!visible} className={"scene scene-"+name.toLowerCase()}>
     {name==="Talk"?<section className="talk-page"><div className="talk-greet"><span className="eyebrow">{grade} · {course}</span><h1>{w.firstName?"Hello, "+w.firstName+".":"Hello, learner."}</h1></div>
       <VoiceArt art={art} state={phase} level={voice.level} cue={visible?cue:undefined}/>
-      <div className="talk-foot"><h2 aria-live="polite">{busy?"Thinking…":voice.state==="transcribing"?(voice.progress||"Understanding your question…"):voice.state==="loading-audio"?"Preparing voice…":voice.state==="opening"?"Opening microphone…":voice.state==="listening"?"I’m listening.":voice.state==="speaking"?"Speaking…":"What’s on your mind?"}</h2>
+      <div className="talk-foot"><h2 aria-live="polite">{busy?"Thinking…":voice.state==="transcribing"?(voice.progress||"Understanding your question…"):voice.state==="loading-audio"?"Waiting for the tutor…":voice.state==="opening"?"Opening microphone…":voice.state==="listening"?"I’m listening.":voice.state==="speaking"?"Speaking…":"What’s on your mind?"}</h2>
       {(voice.heard||voice.error||last?.a)&&<p className="talk-caption" aria-live="polite">{voice.error||voice.heard||last?.a?.text}</p>}
       <button className="talk-control" data-state={phase} disabled={busy} onClick={mic}>
         <span className="talk-signal">{busy?<span className="pending-dots" aria-hidden="true">•••</span>:<VoiceWave corners={art.corners} levels={voice.levels} active={voice.state==="listening"||voice.state==="speaking"}/>}</span>

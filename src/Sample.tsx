@@ -21,6 +21,7 @@ export function Sample({ account }: { account?:ReactNode }) {
   const [marks,setMarks]=useState<Mark[]>([]);
   const [rows,setRows]=useState<(ReviewItem&{language:"en"|"rw"})[]>(() => examples.map(e=>({...e,id:e.fixtureId,status:"published",language:"en"})));
   return <Room key={role} changeRole={setRole} account={account} workspace={{sample:true, role,
+    askAudio:live?(input,signal)=>fetch('/_tr_trial/talk',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}):undefined,
     transcribe:browserTranscribe,
     synthesize:live?async text=>(await trial("speech",{text})).arrayBuffer():undefined,
     readDrawing:live?async image=>(await (await trial("drawing",{image})).json()).text:undefined,

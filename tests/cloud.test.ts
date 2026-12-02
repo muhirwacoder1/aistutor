@@ -4,6 +4,7 @@ import { anyApi, type FunctionReference } from "convex/server";
 import schema from "../convex/schema";
 const app = () => convexTest(schema, {
   "../convex/_generated/server.js": async () => ({}),
+  "../convex/http.ts": () => import("../convex/http"),
   "../convex/school.ts": () => import("../convex/school"),
 });
 const refs=anyApi.school;
@@ -122,4 +123,30 @@ it("routes trial questions through free decision, embedding and generation endpo
   await expect(teacher.action(refs.testReadAloud,{text:"A test"})).rejects.toThrow();
   expect((await student.action(refs.testReadAloud,{text:"A test"})).byteLength).toBe(4);
   vi.stubEnv("TR_TUTOR_PROVIDER","gemini");await expect(student.action(refs.testReadAloud,{text:"A test"})).rejects.toThrow();
+});
+
+it("sends one authorized audio turn with only the student's published lessons",async()=>{
+  const {db,teacher,student,other}=await fixture();
+  await teacher.mutation(refs.addPages,batch);
+  const [row]=await teacher.query(refs.listReview,{});
+  await teacher.mutation(refs.publish,{id:row.id});
+  vi.stubEnv("OPENROUTER_API_KEY","tester");
+  const infer=vi.fn(async(_url:string,init:RequestInit)=>{
+    const call=JSON.parse(String(init.body));
+    expect(call).toMatchObject({model:"openai/gpt-audio-mini",stream:true,modalities:["text","audio"]});
+    expect(call.messages.at(-1).content[0].input_audio.format).toBe("wav");
+    return new Response("data: [DONE]\n\n");
+  });
+  vi.stubGlobal("fetch",infer);
+  const turn={method:"POST",body:JSON.stringify({...data,audio:"UklGRg==",language:"en",history:[]})};
+  expect((await db.fetch("/talk",turn)).status).toBe(401);
+  expect((await teacher.fetch("/talk",turn)).status).toBe(403);
+  expect(infer).not.toHaveBeenCalled();
+  const reply=await student.fetch("/talk",turn);
+  expect(reply.status).toBe(200);
+  expect(await reply.text()).toContain("[DONE]");
+  expect(infer.mock.calls[0][1].body).toContain(batch.title);
+  expect((await other.fetch("/talk",turn)).status).toBe(200);
+  expect(infer.mock.calls[1][1].body).not.toContain(batch.title);
+  expect(infer).toHaveBeenCalledTimes(2);
 });
