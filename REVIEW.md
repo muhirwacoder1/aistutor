@@ -24,7 +24,7 @@ Run `npm run test:openrouter` and enter the key at the hidden prompt (or use an 
 
 For the signed-in UI, use a separate Convex development deployment and test school with synthetic, nonpersonal content. Set two **server-side** environment variables in that deployment: `TR_TUTOR_PROVIDER=openrouter-test` and `OPENROUTER_API_KEY`. Point the review build at that staging deployment and its Clerk integration. The unsigned sample runs entirely in the browser. Removing the provider flag restores the existing Gemini path. A failed trial request does not switch to a paid model.
 
-The trial ranks up to 12 recent published pages plus 6 in-scope keyword matches, re-embedding those candidates on demand. It searches the curriculum, without a web-search provider. Test chat, read-aloud, file questions and Canvas transcription with sample data. Chat dictation uses on-device transcription. Trial result quality, Kinyarwanda speech and latency require live evaluation.
+The trial ranks up to 12 recent published pages plus 6 in-scope keyword matches, re-embedding those candidates on demand. It answers across subjects from general knowledge and can search the web for current facts and sources. OpenRouter can charge for web searches. Test chat, read-aloud, file questions and Canvas transcription with sample data. Chat dictation uses on-device transcription. Trial result quality, Kinyarwanda speech and latency require live evaluation.
 
 
 ## Voice preview on your Mac

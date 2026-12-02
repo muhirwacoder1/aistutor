@@ -21,24 +21,33 @@ async function fixture(){
 const batch={...data,importKey:"a".repeat(64),title:"Equivalent fractions",language:"en",pages:[{page:7,text:"Equivalent fractions name the same amount. Cross-multiply the numerator of each fraction by the denominator of the other fraction."}]};
 const question={...data,question:"Are 1/2 and 2/4 equivalent?",language:"en"};
 describe("Clerk membership and hosted curriculum",()=>{
- it("uses Gemini only for published in-school lessons and rechecks withdrawals before saving",async()=>{
+ it("answers across subjects with Gemini, scopes optional lessons and rechecks withdrawals",async()=>{
  const {db,teacher,student,other}=await fixture();
  vi.stubEnv("GEMINI_API_KEY","test-key");
- const infer=vi.fn(async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({hint:"Think about equal portions. What does the whole represent?",quote:"Equivalent fractions name the same amount."})}]}}]}),{status:200}));
+ const infer=vi.fn(async(_url:string,options:RequestInit)=>{
+   const call=JSON.parse(String(options.body));
+   expect(call.tools).toEqual([{google_search:{}}]);
+   const {pages}=JSON.parse(call.contents[0].parts[0].text);
+   const hint="Think about equal portions. What does the whole represent?";
+   const quote=pages.length?"Equivalent fractions name the same amount.":"";
+   return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({hint,quote})}]}}]});
+ });
  vi.stubGlobal("fetch",infer);
  const input={...data,question:"Explain equivalent fractions",language:"en"};
  await expect(db.action(refs.askGemini,input)).rejects.toThrow("Authentication required");
  await teacher.mutation(refs.addPages,batch);
  const [row]=await teacher.query(refs.listReview,{});
  expect((await student.action(refs.askGemini,input)).source).toBeNull();
- expect(infer).not.toHaveBeenCalled();
+ expect(infer).toHaveBeenCalledTimes(1);
+ expect(String(infer.mock.calls[0][1].body)).not.toContain(batch.pages[0].text);
  await teacher.mutation(refs.publish,{id:row.id});
  const answer=await student.action(refs.askGemini,input);
  expect(answer.text).toContain("Think about equal portions");
  expect(answer.source).toBe("Equivalent fractions · p. 7");
- expect(infer).toHaveBeenCalledTimes(1);
+ expect(infer).toHaveBeenCalledTimes(2);
  expect((await other.action(refs.askGemini,input)).source).toBeNull();
- expect(infer).toHaveBeenCalledTimes(1);
+ expect(infer).toHaveBeenCalledTimes(3);
+ expect(String(infer.mock.calls[2][1].body)).not.toContain(batch.pages[0].text);
  const count=(await student.query(refs.recentTurns,{})).length;
  infer.mockImplementationOnce(async()=>{
    await teacher.mutation(refs.publish,{id:row.id,nextStatus:"pending"});
@@ -93,8 +102,8 @@ it("checks drawing access before sending pixels upstream",async()=>{
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it("routes trial questions through free decision, embedding and generation endpoints and preserves question order",async()=>{
-  const {teacher,student,other}=await fixture();
+it("preserves multipart order and lesson attribution on the student OpenRouter path",async()=>{
+  const {teacher,student}=await fixture();
   vi.stubEnv("TR_TUTOR_PROVIDER","openrouter-test");vi.stubEnv("OPENROUTER_API_KEY","fake-test-only");
   await teacher.mutation(refs.addPages,batch);
   const [row]=await teacher.query(refs.listReview,{});await teacher.mutation(refs.publish,{id:row.id});
@@ -115,11 +124,10 @@ it("routes trial questions through free decision, embedding and generation endpo
   vi.stubGlobal("fetch",infer);
   // A paraphrase without keyword matches can retrieve a page, within the learner's school.
   const args={...data,question:"Do these mean alike? How would I verify?",language:"en"};
-  expect((await other.action(refs.askGemini,args)).source).toBeNull();expect(infer).not.toHaveBeenCalled();
   const reply=await student.action(refs.askGemini,args);
   expect(reply.text).toBe("1. These represent the same amount.\n\n2. Compare the cross-products.");
   expect(reply.source).toBe("Equivalent fractions · p. 7");
-  expect(calls.sort()).toEqual(["/api/alpha/decisions","/api/v1/chat/completions","/api/v1/embeddings","/api/v1/embeddings"]);
+  expect(calls.sort()).toEqual(["/api/alpha/decisions","/api/v1/chat/completions"]);
   await expect(teacher.action(refs.testReadAloud,{text:"A test"})).rejects.toThrow();
   expect((await student.action(refs.testReadAloud,{text:"A test"})).byteLength).toBe(4);
   vi.stubEnv("TR_TUTOR_PROVIDER","gemini");await expect(student.action(refs.testReadAloud,{text:"A test"})).rejects.toThrow();
@@ -134,6 +142,9 @@ it("sends one authorized audio turn with only the student's published lessons",a
   const infer=vi.fn(async(_url:string,init:RequestInit)=>{
     const call=JSON.parse(String(init.body));
     expect(call).toMatchObject({model:"openai/gpt-audio-mini",stream:true,modalities:["text","audio"]});
+    expect(call.messages[0].content).toContain("Teach any academic subject");
+    expect(call.messages[0].content).toContain("unrelated requests");
+    expect(call.tools[0].type).toBe("openrouter:web_search");
     expect(call.messages.at(-1).content[0].input_audio.format).toBe("wav");
     return new Response("data: [DONE]\n\n");
   });

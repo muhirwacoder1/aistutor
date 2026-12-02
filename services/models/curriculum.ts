@@ -1,11 +1,8 @@
-import { z } from "zod";
 import { turnOutput, type Evidence, type Language, type TurnInput, type TurnOutput } from "../../packages/protocol/index.ts";
 import { curriculumTerms, questionTerms } from "../../packages/protocol/terms.ts";
 
 const localized = (language: Language, en: string, rw: string) =>
   language === "en" ? en : language === "rw" ? rw : `${en}\n\n${rw}`;
-
-const modelReply = z.object({ hint: z.string().trim().min(8).max(360), quote: z.string().trim().min(16).max(300) });
 
 function overlap(text: string, keys: Set<string>) {
   return curriculumTerms(text).reduce((count, word) => count + Number(keys.has(word)), 0);
@@ -38,14 +35,12 @@ function checkFractions(text: string, evidence: Evidence) {
   };
 }
 
-type LocalInference = (input: TurnInput, source: Evidence) => Promise<string>;
-
-export async function curriculumAnswer(input: TurnInput, evidence: Evidence[], infer?: LocalInference): Promise<TurnOutput> {
+export async function curriculumAnswer(input: TurnInput, evidence: Evidence[]): Promise<TurnOutput> {
   const best = choosePassage(input, evidence);
   if (!best) return {
     text: localized(input.language,
-      "I couldn’t find that in the published lessons. Try a question about your current topic or ask your teacher.",
-      "Sinabonye igisubizo mu masomo yatangajwe. Gerageza kubaza ku ngingo uri kwiga cyangwa ubaze mwarimu."),
+      "Connect to the live tutor for help with this study question.",
+      "Huza na TR Tutor kugira ngo igufashe kuri iki kibazo."),
     source: null, visual: null,
   };
 
@@ -59,17 +54,6 @@ export async function curriculumAnswer(input: TurnInput, evidence: Evidence[], i
         `Gereranya ibice ukoresheje gukuba ubusobekeranye. Ibisubizo byo gukuba ni ${left} na ${right}. Ubonye iki iyo ubigereranyije?`),
       source, visual: bars ? "fraction-bars" : null,
     });
-  }
-
-  if (infer) {
-    try {
-      const result = modelReply.parse(JSON.parse(await infer(input, best)));
-      if (best.excerpt.includes(result.quote)) {
-        return turnOutput.parse({ text: `${result.hint}\n\n“${result.quote}”`, source, visual: null });
-      }
-    } catch {
-      // The same published evidence remains usable if local inference is unavailable.
-    }
   }
 
   const intro = localized(input.language,

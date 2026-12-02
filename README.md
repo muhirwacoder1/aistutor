@@ -10,7 +10,7 @@ A hosted React application with a Clerk sign-in and Convex Cloud backend. The st
 4. Sign in as an adult tester. An operator grants membership by running school:enroll in the Convex dashboard with {"subject":"user_FROM_CLERK","role":"teacher","schoolCode":"tr-pilot","schoolName":"TR Pilot"}. Enroll a second adult tester as student with the same school code. The app cannot grant its own roles.
 5. As a teacher, import a lesson and publish a page. As the student, open Lesson shelf and ask about that page. Returning the page to review removes it from subsequent tutor searches.
 
-VITE_TR_GRADE and VITE_TR_COURSE optionally set the active grade and course, with defaults P4 and Mathematics. A deployment with neither service setting opens a clearly labeled interactive sample. Sample questions and edits live only in the current tab. A partially configured deployment shows a configuration error. The student-facing tutor extracts answers from published school content. The learner workspace is intended for adult pilot testing until the project's consent, safeguarding and school deployment requirements are complete.
+VITE_TR_GRADE and VITE_TR_COURSE optionally set the active grade and course, with defaults P4 and Mathematics. A deployment with neither service setting opens a clearly labeled interactive sample. Sample questions and edits live only in the current tab. A partially configured deployment shows a configuration error. The connected tutor answers across academic subjects and uses published pages when relevant. The learner workspace is intended for adult pilot testing until the project's consent, safeguarding and school deployment requirements are complete.
 
 ## Talk through OpenRouter
 
@@ -20,13 +20,13 @@ For the local preview, run `npm ci`, `npm run build` and `npm run preview:openro
 
 ## Gemini connection
 
-The hosted learner workspace calls school:askGemini, a Convex action. Set GEMINI_API_KEY as a private Convex environment variable. GEMINI_MODEL optionally selects a model, with gemini-3.5-flash-lite as the default. No browser key or Gemini npm dependency is required. The action sends the question and the selected published lesson excerpt to Google. It validates the quoted passage against that lesson and saves the response only after rechecking school membership and publication status. If Gemini is unavailable, the tutor returns the published lesson extract. The original school:ask mutation remains available to existing clients.
+The hosted learner workspace calls school:askGemini, a Convex action. Set GEMINI_API_KEY as a private Convex environment variable. GEMINI_MODEL optionally selects a model, with gemini-3.5-flash-lite as the default. No browser key or Gemini npm dependency is required. The action sends the question and matching published excerpts to Google and enables Google Search. It checks lesson quotations before assigning a book citation and rechecks membership and publication before saving. If Gemini is unavailable, the tutor returns the published lesson extract. The original school:ask mutation remains available to existing clients.
 
 After saving the key, push to the selected cloud deployment and run the operator-only school:checkGemini action. A successful response is {"ok":true,"model":"gemini-3.5-flash-lite"}. This confirms an actual provider response. The sample workspace continues to use its bundled lesson responses. Sign in with a student membership and publish a relevant lesson to use Gemini in the classroom.
 
 ## Validate
 
-Use npm run check for TypeScript, tenant and role checks, tutor checks, and the production web build. PDF import keeps the physical page offset and extracts selectable text in the browser. Only reviewed text and metadata are used for learner answers. Imported pages enter the review queue first. Signed-in questions are saved under the authenticated school membership. The question box supports English, Kinyarwanda, and bilingual hints. Source quotations remain in their uploaded language.
+Use npm run check for TypeScript, tenant and role checks, tutor checks, and the production web build. PDF import keeps the physical page offset and extracts selectable text in the browser. Study answers may use model knowledge, web search and published school material. Imported pages enter the review queue first. Signed-in questions are saved under the authenticated school membership. The question box supports English, Kinyarwanda, and bilingual hints. Source quotations remain in their uploaded language.
 
 See THIRD_PARTY_NOTICES.md for the component and typeface credits.
 

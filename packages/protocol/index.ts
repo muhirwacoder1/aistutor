@@ -11,6 +11,7 @@ export const turnInput = z.object({
 export const turnOutput = z.object({
   text: z.string().trim().min(1).max(600),
   source: z.string().min(1).max(150).nullable(),
+  webSources: z.array(z.object({title:z.string(),url:z.string()})).optional(),
   visual: z.enum(["fraction-bars"]).nullable(),
 });
 export type TurnInput = z.infer<typeof turnInput>;

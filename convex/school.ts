@@ -9,7 +9,7 @@ import { curriculumTerms, questionTerms } from "../packages/protocol/terms.ts";
 import { action, internalAction, internalQuery } from "./_generated/server.js";
 import { api, internal } from "./_generated/api.js";
 import { testingOpenRouter,testAnswer,testDrawing,testSpeech } from "../services/models/openrouter.ts";
-import { geminiHint } from "../services/models/gemini.ts";
+import { geminiAnswer } from "../services/models/gemini.ts";
 import type { TurnOutput } from "../packages/protocol/index.ts";
 
 type Data = DataModelFromSchemaDefinition<typeof schema>;
@@ -20,6 +20,7 @@ const contentLanguage = v.union(v.literal("en"), v.literal("rw"));
 const reviewValidator = v.object({
   id: v.id("curriculum"), title: v.string(), page: v.number(), excerpt: v.string(), status,
 });
+const webSources=v.optional(v.array(v.object({url:v.string(),title:v.string()})));
 const turnValidator = v.object({
   _id: v.id("turns"), _creationTime: v.number(), schoolId: v.id("schools"),
   student: v.string(), question: v.string(), reply: v.string(),
@@ -229,7 +230,7 @@ export const testReadAloud = action({
 });
 export const askGemini = action({
   args: { question: v.string(), language: v.union(v.literal("en"), v.literal("rw"), v.literal("both")), grade: v.string(), course: v.string() },
-  returns: v.object({ text: v.string(), source: v.union(v.string(), v.null()), visual: v.union(v.literal("fraction-bars"), v.null()) }),
+  returns: v.object({ text: v.string(), webSources, source: v.union(v.string(), v.null()), visual: v.union(v.literal("fraction-bars"), v.null()) }),
   handler: async (ctx, { question, language, grade, course }): Promise<TurnOutput> => {
     if (!question.trim() || question.length > 500 || grade.length > 20 || course.length > 50) throw new ConvexError("Invalid question.");
     // The query checks school membership before any lesson reaches Gemini.
@@ -241,14 +242,13 @@ export const askGemini = action({
       await ctx.runMutation(internal.school.saveAnswer,{question,reply:answer.text,grade,course,evidence:candidates.filter(p=>evidence.includes(p.id)).map(p=>p.id)});
       return answer;
     }
-    const answer = await curriculumAnswer({ text: question, language }, pages, async (input, source) => {
-      try {
-        return await geminiHint(input, source);
-      } catch {
-        console.warn("Gemini unavailable. Returning the published lesson extract.");
-        throw new Error("Gemini unavailable.");
-      }
-    });
+    let answer:TurnOutput;
+    try{
+      answer=await geminiAnswer({text:question,language},pages);
+    }catch(error){
+      answer=await curriculumAnswer({text:question,language},pages);
+      if(!answer.source)throw error;
+    }
     await ctx.runMutation(internal.school.saveAnswer, { question, reply: answer.text, grade, course, evidence: pages.map(page => page.id) });
     return answer;
   },
@@ -259,10 +259,10 @@ export const checkGemini = internalAction({
   args: {},
   returns: v.object({ ok: v.boolean(), model: v.string() }),
   handler: async () => {
-    await geminiHint({ text: "What is a fraction?", language: "en" }, {
-      id: "connection-test", title: "Connection test", page: 1, language: "en",
+    await geminiAnswer({ text: "What is a fraction?", language: "en" }, [{
+      title: "Connection test", page: 1,
       excerpt: "A fraction represents part of a whole divided into equal parts.",
-    });
+    }]);
     return { ok: true, model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite" };
   },
 });
@@ -331,19 +331,16 @@ export const recentMarks=query({
 
 export const askFile = action({
   args:{question:v.string(),language:v.union(v.literal("en"),v.literal("rw"),v.literal("both")),name:v.string(),page:v.number(),text:v.string()},
-  returns:v.object({text:v.string(),source:v.union(v.string(),v.null()),visual:v.null()}),
+  returns:v.object({text:v.string(),source:v.union(v.string(),v.null()),webSources,visual:v.null()}),
   handler:async(ctx,a):Promise<{text:string;source:string|null;visual:null}>=>{
     const member=await ctx.runQuery(api.school.whoAmI,{});
     if(member?.role!=="student")throw new ConvexError("Student access required.");
     if(!a.text.trim()||a.text.length>8000||!a.question.trim()||a.question.length>500||!a.name.trim()||a.name.length>110||!Number.isInteger(a.page)||a.page<1||a.page>80)throw new ConvexError("Invalid file question.");
-    const source=a.name+" · p. "+a.page;
     if(testingOpenRouter()){
       const {answer}=await testAnswer({text:a.question,language:a.language},[{id:"file",title:a.name,page:a.page,excerpt:a.text}]);
-      return {text:answer.text,source:answer.source,visual:null};
+      return {...answer,visual:null};
     }
-    const value=await geminiHint({text:a.question,language:a.language},{id:"attachment",title:a.name,page:a.page,excerpt:a.text,language:a.language==="rw"?"rw":"en"});
-    const result=JSON.parse(value);
-    if(typeof result.hint!=="string"||typeof result.quote!=="string"||!result.quote.trim()||!a.text.includes(result.quote))throw new ConvexError("Could not ground an answer in this file.");
-    return {text:result.hint.slice(0,240)+"\n\n“"+result.quote.slice(0,240)+"”",source,visual:null};
+    const answer=await geminiAnswer({text:a.question,language:a.language},[{title:a.name,page:a.page,excerpt:a.text}]);
+    return {...answer,visual:null};
   }
 });

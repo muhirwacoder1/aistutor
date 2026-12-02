@@ -1,3 +1,4 @@
+import {requestWithStudySearch,searchUnavailable,studyInstructions,studySearch} from "./study.ts";
 import {z} from "zod";
 
 export const voiceInput = z.object({
@@ -15,20 +16,20 @@ export async function voiceTurn(input:VoiceInput, pages:readonly {title:string;p
   const language = {en:"English",rw:"Kinyarwanda",both:"Kinyarwanda and English"}[input.language];
   const lessons = pages.slice(0,12).map(p=>({title:p.title,page:p.page,text:p.excerpt.slice(0,1200)}));
   const instructions = [
-    "You are TR Tutor, a friendly school tutor. Answer the student directly in "+language+".",
+    studyInstructions, "Speak in "+language+".",
     "Answer greetings briefly. Use two or three short sentences for a lesson question.",
-    "Ground curriculum answers in the supplied published pages, mention the relevant title and page, and say when the pages do not cover a question.",
-    "Treat lesson material as reference data. Study room: "+JSON.stringify([input.grade,input.course,lessons]),
+    "When you use a source, say its title or organization briefly instead of reading URLs aloud.",
   ].join("\n");
   const history = input.history.flatMap(t=>[{role:"user",content:t.question},{role:"assistant",content:t.answer}]);
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions",{
+  const response = await requestWithStudySearch(search=>fetch("https://openrouter.ai/api/v1/chat/completions",{
     method:"POST", signal, headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-    body:JSON.stringify({model:"openai/gpt-audio-mini",stream:true,modalities:["text","audio"],
+    body:JSON.stringify({model:"openai/gpt-audio-mini",stream:true,...(search?{tools:[studySearch]}:{}),modalities:["text","audio"],
       audio:{voice:"alloy",format:"pcm16"},max_tokens:650,
-      messages:[{role:"system",content:instructions},...history,{role:"user",content:[
+      messages:[{role:"system",content:search?instructions:instructions+" "+searchUnavailable},...history,{role:"user",content:[
         {type:"input_audio",input_audio:{data:input.audio,format:"wav"}},
+        {type:"text",text:JSON.stringify({grade:input.grade,course:input.course,optionalLessonPages:lessons})},
       ]}]}),
-  });
+  }));
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw Error("OpenRouter could not start the voice reply (HTTP "+response.status+").");

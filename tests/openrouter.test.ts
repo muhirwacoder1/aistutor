@@ -23,3 +23,47 @@ it("rejects unsupported citations before returning a tutoring answer",async()=>{
   vi.stubGlobal("fetch",async(url:string)=>Response.json(url.endsWith("/decisions")?{answers:{intent:{type:"choice",choice:"explain"}}}:url.endsWith("/embeddings")?{data:[{index:0,embedding:[1]}]}:{choices:[{message:{content:JSON.stringify({parts:[{answer:"Made up",page:0,quote:"not in the lesson"}]})}}]}));
   await expect(testAnswer({text:"What are halves?",language:"en"},[{id:"one",title:"Fractions",page:1,excerpt:"Halves divide a whole into two equal parts."}])).rejects.toThrow("Unverified lesson citation.");
 });
+
+it.each([{pages:[]},{pages:[{id:"one",title:"Fractions",page:1,excerpt:"Halves are equal parts."}]}])(
+  "answers science questions from knowledge without attributing them to an unrelated lesson",
+  async({pages})=>{
+    vi.stubEnv("OPENROUTER_API_KEY","fixture");
+    const answer="Evaporation is the change from liquid water to water vapour.";
+    vi.stubGlobal("fetch",async(url:string,init:RequestInit)=>{
+      if(url.endsWith("/decisions"))return Response.json({answers:{intent:{type:"choice",choice:"explain"}}});
+      const call=JSON.parse(String(init.body));
+      expect(call.messages[0].content).toContain("Teach any academic subject");
+      expect(call.messages[0].content).toContain("unrelated requests");
+      expect(call.tools[0].type).toBe("openrouter:web_search");
+      return Response.json({choices:[{message:{content:JSON.stringify({parts:[{answer,page:null,quote:""}]})}}]});
+    });
+    const result=await testAnswer({text:"What is evaporation?",language:"en"},pages);
+    expect(result).toEqual({answer:{text:answer,source:null,visual:null},evidence:[]});
+  },
+);
+it("keeps verified web references separate from lesson citations",async()=>{
+  vi.stubEnv("OPENROUTER_API_KEY","fixture");
+  vi.stubGlobal("fetch",async(url:string)=>Response.json(url.endsWith("/decisions")?
+    {answers:{intent:{type:"choice",choice:"explain"}}}:
+    {choices:[{message:{content:JSON.stringify({parts:[{answer:"Here is the current mission update.",page:null,quote:""}]}),
+      annotations:[{type:"url_citation",url_citation:{title:"NASA",url:"https://www.nasa.gov/"}},{type:"url_citation",url_citation:{title:"bad",url:"javascript:alert(1)"}}]}}]}));
+  const result=await testAnswer({text:"Find a source for this month's space mission update.",language:"en"},[]);
+  expect(result.answer.webSources).toEqual([{title:"NASA",url:"https://www.nasa.gov/"}]);
+  expect(result.answer.source).toBeNull();
+});
+
+it("continues from knowledge when the provider rejects search with streamed audio",async()=>{
+  const {voiceTurn}=await import("../services/models/voiceTurn");
+  vi.stubEnv("OPENROUTER_API_KEY","fixture");
+  const calls:Record<string,any>[]=[];
+  vi.stubGlobal("fetch",async(_url:string,init:RequestInit)=>{
+    const payload=JSON.parse(String(init.body));
+    calls.push(payload);
+    return payload.tools?Response.json({error:"tools unsupported with audio"},{status:400}):new Response("data: [DONE]\n\n");
+  });
+  await voiceTurn({language:"en",history:[],grade:"P4",course:"Mathematics",audio:"UklGRg=="},[],new AbortController().signal);
+  expect(calls).toHaveLength(2);
+  expect(calls[1].messages[0].content).toContain("Web search is unavailable");
+  expect(calls[1].model).toBe("openai/gpt-audio-mini");
+  expect(calls[1].tools).toBeUndefined();
+});
