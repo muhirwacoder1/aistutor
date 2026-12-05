@@ -56,6 +56,26 @@ describe("Clerk membership and hosted curriculum",()=>{
  await expect(student.action(refs.askGemini,input)).rejects.toThrow("This lesson changed");
  expect((await student.query(refs.recentTurns,{})).length).toBe(count);
  });
+ it("lets only school admins grant access within their school", async () => {
+   const {db, teacher, student} = await fixture();
+   await db.mutation(enroll, {subject:"user_admin", role:"admin", schoolCode:"a", schoolName:"a"});
+   const admin = db.withIdentity({subject:"user_admin"});
+   const member = db.withIdentity({subject:"user_new"});
+   const input = {subject:"user_new", role:"student"};
+   for (const actor of [db, teacher, student, member]) {
+     await expect(actor.mutation(refs.setSchoolMember, input)).rejects.toThrow();
+   }
+   await admin.mutation(refs.setSchoolMember, input);
+   await admin.mutation(refs.setSchoolMember, input);
+   expect(await member.query(refs.whoAmI, {})).toEqual({role:"student", school:"a"});
+   await admin.mutation(refs.setSchoolMember, {...input, role:"teacher"});
+   expect(await member.query(refs.whoAmI, {})).toEqual({role:"teacher", school:"a"});
+   for (const subject of ["user_other", "user_admin"]) {
+     await expect(admin.mutation(refs.setSchoolMember, {...input, subject})).rejects.toThrow();
+   }
+   await expect(admin.mutation(refs.setSchoolMember, {...input, role:"admin"})).rejects.toThrow();
+   expect(await admin.query(refs.listReview, {})).toEqual([]);
+ });
  it("requires a membership and a teacher role",async()=>{
  const {db,student,teacher}=await fixture();
  expect(await db.query(refs.whoAmI,{})).toBe(null);

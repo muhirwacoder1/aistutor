@@ -13,7 +13,7 @@ const prompts = [
 ];
 export function Brand() {return <div className="brand"><span className="brand-icon"><BookOpen size={23} strokeWidth={2.1}/></span><span>TR <i>Tutor</i></span></div>;}
 function ClassicRoom({ workspace:w, account, changeRole,startView }:{startView?:View;workspace:Workspace;account?:ReactNode;changeRole?:(role:"student"|"teacher")=>void}) {
-  const [view,setView]=useState<View>(startView??(w.role==="teacher"?"desk":"room"));
+  const [view,setView]=useState<View>(startView??(w.role!=="student"?"desk":"room"));
   const [mobile,setMobile]=useState(false),[draft,setDraft]=useState(""),[language,setLanguage]=useState<Language>("en");
   const [turns,setTurns]=useState<{q:string;a:TurnOutput}[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [lesson,setLesson]=useState(""),[focused,setFocused]=useState(false);
@@ -39,7 +39,7 @@ function ClassicRoom({ workspace:w, account, changeRole,startView }:{startView?:
     <aside className={"rail "+(mobile?"open":"")}><Brand/><div className="nav-heading">WORKSPACE</div><nav>
       {w.role==="student"?<>{navButton("room","Study room",<Compass/>)}{navButton("shelf","Lesson shelf",<LibraryBig/>)}{fractionTopic&&navButton("lab","Fraction lab",<Shapes/>)}</>:navButton("desk","Review desk",<NotebookPen/>)}</nav>
       <div className="rail-bottom">{changeRole&&<button className="switch-role" onClick={switchRole}>{w.role==="student"?<GraduationCap/>:<BookOpen/>}{w.role==="student"?"Teacher preview":"Student preview"}<ArrowUpRight size={15}/></button>}
-      <div className="rail-profile"><div className="avatar">{w.sample?"TR":<BookOpenCheck size={19}/>}</div><span><strong>{w.sample?"Sample workspace":w.school}</strong><small>{w.sample?"Session only":w.role==="teacher"?"Teacher workspace":"Learner workspace"}</small></span>{account}</div></div>
+      <div className="rail-profile"><div className="avatar">{w.sample?"TR":<BookOpenCheck size={19}/>}</div><span><strong>{w.sample?"Sample workspace":w.school}</strong><small>{w.sample?"Session only":w.role==="admin"?"School Admin":w.role==="teacher"?"Teacher workspace":"Learner workspace"}</small></span>{account}</div></div>
     </aside><main><div className="topbar"><span><span className="crumb">Workspace</span><ChevronRight size={13}/>{title}</span><div>{w.sample?<span className="sample-tag"><i/>Interactive preview</span>:<span className="sample-tag"><i/>Connected</span>}</div></div>
     <div className="content">{view==="desk"?<Desk workspace={w}/>:view==="shelf"?<>
       <div className="kicker"><BookMarked size={15}/>TEACHER-REVIEWED PAGES</div><h1>Lesson <em>shelf.</em></h1><p className="sub">Browse the source pages available for your questions.</p>
@@ -61,6 +61,6 @@ function ClassicRoom({ workspace:w, account, changeRole,startView }:{startView?:
 
 export function Room(props:{workspace:Workspace;account?:ReactNode;changeRole?:(role:"student"|"teacher")=>void}){
   const [lessons,setLessons]=useState(false);
-  if(props.workspace.role==="teacher")return <ClassicRoom {...props}/>;
+  if(props.workspace.role!=="student")return <ClassicRoom {...props}/>;
   return <>{lessons&&<><button className="legacy-back" onClick={()=>setLessons(false)}>Return to tutor</button><ClassicRoom {...props} startView="shelf"/></>}<div hidden={lessons}><Student workspace={props.workspace} account={props.account} teacher={props.changeRole?()=>props.changeRole!("teacher"):undefined} shelf={()=>setLessons(true)}/></div></>;
 }

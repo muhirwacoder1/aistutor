@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const role = v.union(v.literal("student"), v.literal("teacher"));
+export const role = v.union(v.literal("student"), v.literal("teacher"), v.literal("admin"));
 export const status = v.union(v.literal("pending"), v.literal("published"));
 
 export default defineSchema({

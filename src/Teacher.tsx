@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import {TeacherQuizzes} from "./student/Assignments";
 import { useState } from "react";
 import { ArrowRight, BookOpen, Check, FilePlus2, Search, X, Upload } from "lucide-react";
@@ -34,6 +35,40 @@ function ImportForm({ add, close }: { add: Workspace["add"]; close: () => void }
     <label className="check"><input type="checkbox" required/> I have permission to share these pages.</label>
     {error && <p role="alert">{error}</p>}<button className="dark-btn" disabled={busy}><Upload size={15}/>{busy ? "Importing…" : "Add to review"}</button></form>;
 }
+function MemberForm({ save }: { save: NonNullable<Workspace["setSchoolMember"]> }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const subject = String(fields.get("subject")).trim();
+    const role = fields.get("role") === "teacher" ? "teacher" : "student";
+    setBusy(true);
+    setMessage("");
+    try {
+      await save(subject, role);
+      setMessage(`Saved ${role} access for ${subject}.`);
+      form.reset();
+    } catch (error) {
+      setMessage(error instanceof ConvexError && typeof error.data === "string"
+        ? error.data : "Could not save access. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form className="import-panel" onSubmit={submit}>
+    <h2>School members</h2>
+    <p>Ask the member for the account ID on their membership screen.</p>
+    <div className="form-grid">
+      <label>Account ID<input name="subject" required pattern="user_[a-zA-Z0-9]+" maxLength={105} placeholder="user_…"/></label>
+      <label>School role<select name="role"><option value="student">Student</option><option value="teacher">Teacher</option></select></label>
+    </div>
+    <button className="dark-btn" disabled={busy}>{busy ? "Saving…" : "Save member access"}</button>
+    <p role="status">{message}</p>
+  </form>;
+}
+
 export function Desk({ workspace }: { workspace: Workspace }) {
   const [filter,setFilter] = useState("all");
   const [search,setSearch] = useState("");
@@ -44,6 +79,7 @@ export function Desk({ workspace }: { workspace: Workspace }) {
   const rows = workspace.rows.filter(r => (filter === "all" || filter === r.status) && r.title.toLowerCase().includes(search.toLowerCase()));
   const row = rows.find(r => r.id === selected);
   return <><div className="title-row"><div><div className="kicker"><span className="active-dot"/>CURRICULUM STUDIO</div><h1>Review <em>desk.</em></h1><p>Read each page before making it available to learners.</p></div><button className="dark-btn" onClick={() => {setImporting(true);setNotice("");}}><FilePlus2 size={16}/>Import lesson</button></div>
+    {workspace.setSchoolMember && <MemberForm save={workspace.setSchoolMember}/>}
     {importing && <ImportForm close={() => setImporting(false)} add={async input => {const n=await workspace.add(input);setNotice(n ? `${n} page(s) added to review.` : "Already imported.");setFilter("pending");setSearch("");return n;}}/>}
     <div className="review-tools"><div className="segments">{[["all","All pages"],["pending","In review"],["published","Published"]].map(([v,t])=><button key={v} aria-pressed={v===filter} onClick={()=>setFilter(v)}>{t}</button>)}</div><label className="search"><Search size={15}/><input aria-label="Search loaded lesson pages" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a lesson"/></label></div>
     <div className="table">{rows.map(r=><button className="table-row" key={r.id} onClick={()=>setSelected(selected===r.id?"":r.id)}><BookOpen size={19}/><span><strong>{r.title}</strong><small>{grade} · {course} · p. {r.page}</small></span><span className={"status "+r.status}>{r.status==="pending"?"In review":"Published"}</span><ArrowRight size={15}/></button>)}{!rows.length&&<p>No matching pages. Import a lesson or change your filters.</p>}</div>

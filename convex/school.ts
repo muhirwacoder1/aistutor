@@ -31,12 +31,14 @@ function toReview(row: Data["curriculum"]["document"]) {
   return { id: _id, title, page, excerpt, status };
 }
 
-async function member(ctx: Pick<GenericQueryCtx<Data>, "auth" | "db">, role: "student" | "teacher") {
+async function member(ctx: Pick<GenericQueryCtx<Data>, "auth" | "db">, role: "student" | "teacher" | "admin") {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new ConvexError("Authentication required.");
   const record = await ctx.db.query("memberships")
     .withIndex("by_subject", q => q.eq("subject", identity.subject)).unique();
-  if (record?.role !== role) throw new ConvexError("Access denied.");
+  if (!record || (record.role !== role && !(role === "teacher" && record.role === "admin"))) {
+    throw new ConvexError("Access denied.");
+  }
   return record;
 }
 
@@ -146,6 +148,26 @@ export const whoAmI = query({
     if (!membership) return null;
     const school = await ctx.db.get(membership.schoolId);
     return school ? { role: membership.role, school: school.name, ...(testingOpenRouter()?{openRouterTest:true}:{}) } : null;
+  },
+});
+
+export const setSchoolMember = mutation({
+  args: { subject: v.string(), role: v.union(v.literal("student"), v.literal("teacher")) },
+  returns: v.null(),
+  handler: async (ctx, { subject, role }) => {
+    const admin = await member(ctx, "admin");
+    if (!/^user_[a-zA-Z0-9]{1,100}$/.test(subject)) throw new ConvexError("Enter a valid account ID.");
+    const existing = await ctx.db.query("memberships")
+      .withIndex("by_subject", q => q.eq("subject", subject)).unique();
+    if (!existing) {
+      await ctx.db.insert("memberships", { subject, role, schoolId: admin.schoolId });
+    } else {
+      if (existing.schoolId !== admin.schoolId || existing.role === "admin") {
+        throw new ConvexError("You cannot change access for this account.");
+      }
+      if (existing.role !== role) await ctx.db.patch(existing._id, { role });
+    }
+    return null;
   },
 });
 
