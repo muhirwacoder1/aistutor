@@ -55,6 +55,7 @@ export async function voiceTurn(
   }));
   const instructions = [
     studyInstructions,
+    "For a study problem, name the topic and restate the key values or equation naturally, then explain the steps in order so a student can follow along. For graphs make the function or data explicit. Do not announce a diagram or read formatting aloud.",
     "Speak in " + language + ".",
     "Sound like a warm, attentive tutor talking to one student. Use contractions, natural pauses and varied emphasis. Say math in ordinary words. Lead with the answer and use a familiar example. Avoid canned praise and reading headings aloud. Use one or two short sentences for a simple question. Give more detail when the student asks. Continue naturally from the last exchange.",
     "When you use a source, say its title or organization briefly instead of reading URLs aloud.",
@@ -142,6 +143,7 @@ export async function openCall(
   }));
   const instructions = [
     studyInstructions,
+    "For a study problem, name the topic and restate the key values or equation naturally, then explain the steps in order so a student can follow along. For graphs make the function or data explicit. Do not announce a diagram or read formatting aloud.",
     searchUnavailable,
     "Speak in " +
       { en: "English", rw: "Kinyarwanda", both: "English and Kinyarwanda" }[

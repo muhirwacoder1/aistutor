@@ -1,0 +1,287 @@
+.talk-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(340px, 1fr);
+  gap: 18px;
+  height: 100%;
+  max-width: 1440px;
+  margin: auto;
+}
+.studio-shell .talk-layout .voice-room {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding-bottom: clamp(14px, 4vh, 44px);
+  grid-template-rows: auto minmax(86px, 1fr) auto;
+  overflow: auto;
+}
+.talk-layout .talk-foot {
+  width: 100%;
+  min-width: 0;
+}
+.talk-layout .talk-foot h1 {
+  font-size: clamp(26px, 3vw, 44px);
+}
+.talk-layout .voice-header {
+  flex-wrap: wrap;
+  padding: 0 16px;
+  font-size: 13px;
+}
+.talk-layout .talk-caption {
+  max-width: 100%;
+  max-height: 12dvh;
+}
+.lesson-panel {
+  background: linear-gradient(155deg, #f3faf6, white 35%);
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lesson-panel > header,
+.motion-lab header,
+.lab-controls,
+.lesson-flow,
+.lesson-flow > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lesson-panel > header {
+  padding: 20px;
+  border-bottom: 1px solid var(--rule);
+  flex-wrap: wrap;
+}
+.lesson-panel > header > span,
+.step-no,
+.lesson-empty > svg {
+  background: #daf1e5;
+  color: #205c4d;
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+}
+.lesson-panel h2,
+.lesson-empty h3 {
+  font-size: 20px;
+  font-weight: 590;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.lesson-panel small {
+  margin-left: auto;
+  color: #406c5e;
+}
+.lesson-scroll {
+  overflow: auto;
+  flex: 1;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.lesson-empty {
+  max-width: 310px;
+  margin: auto;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 100%;
+  gap: 10px;
+}
+.lesson-empty > svg {
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  background: #eee9fc;
+  color: #7860b9;
+  margin-bottom: 7px;
+}
+.lesson-empty p,
+.lesson-scroll > p {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #626762;
+}
+.lesson-empty div {
+  background: #fafaf9;
+  padding: 12px 16px;
+  border-radius: 15px;
+  border: 1px solid #e9eae8;
+  font-size: 14px;
+  width: 100%;
+}
+.worked-lesson {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.worked-lesson ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+.worked-lesson li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.worked-lesson li > div,
+.worked-lesson .katex-display {
+  min-width: 0;
+  overflow-x: auto;
+}
+.step-no {
+  font-size: 13px;
+  font-weight: 620;
+  border-radius: 50%;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+}
+.lesson-flow {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lesson-flow span {
+  background: #eeeaf9;
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.motion-lab {
+  background: linear-gradient(155deg, #f5f3ff, #eff8f5);
+  border: 1px solid #dedfe7;
+  border-radius: 18px;
+  padding: 13px;
+}
+.motion-lab header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.motion-lab select {
+  background: white;
+  border: 1px solid #dedee7;
+  color: #333140;
+  border-radius: 12px;
+  font: inherit;
+  padding: 7px;
+  max-width: 100%;
+}
+.motion-lab svg[role="img"] {
+  width: 100%;
+  display: block;
+  font-size: 12px;
+  fill: #646174;
+  font-variant-numeric: tabular-nums;
+}
+.motion-lab .lab-number {
+  font-size: 19px;
+  font-weight: 600;
+  fill: #393550;
+}
+.lab-controls button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: white;
+  color: #444;
+  border: 1px solid #dedee7;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.lab-controls button:first-child {
+  background: #292836;
+  color: white;
+}
+.lab-controls input {
+  flex: 1;
+  min-width: 0;
+  width: 40px;
+  accent-color: #7057be;
+}
+.lab-controls span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.motion-lab p {
+  font-size: 13px;
+  color: #555763;
+  margin: 10px 0 0;
+}
+.page-controls {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.page-controls .finish-page {
+  padding: 10px 16px;
+  min-height: 40px;
+}
+.page-controls .finish-page:hover:not(:disabled) {
+  background: #353443;
+}
+@media (max-width: 950px) {
+  .studio-shell .scene-talk:has(.talk-layout) {
+    height: auto;
+    min-height: 0;
+  }
+  .talk-layout {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    gap: 12px;
+  }
+  .studio-shell .talk-layout .voice-room {
+    height: auto;
+    min-height: clamp(380px, 57dvh, 550px);
+    grid-template-rows: auto minmax(100px, 1fr) auto;
+  }
+  .talk-layout .voice-stage .conversation-mascot {
+    width: min(140px, 23dvh);
+  }
+  .talk-layout .talk-actions {
+    flex-direction: row;
+    gap: 6px;
+    margin-top: 0;
+  }
+  .talk-layout .talk-actions button {
+    min-height: 42px;
+    font-size: 13px;
+    padding: 6px 11px;
+  }
+  .talk-layout .talk-foot {
+    gap: 6px;
+  }
+  .lesson-scroll {
+    padding: 16px;
+  }
+  .lesson-panel > header {
+    padding: 12px 16px;
+  }
+  .talk-layout .voice-header {
+    font-size: 12px;
+    gap: 5px;
+    justify-content: space-around;
+  }
+  .talk-layout .voice-header > div {
+    gap: 5px;
+  }
+}
+@media (max-width: 480px) {
+  .page-controls .finish-page {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}

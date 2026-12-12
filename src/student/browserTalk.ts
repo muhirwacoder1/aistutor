@@ -1,4 +1,7 @@
-import { TALK_PAUSE_MS } from "../../packages/protocol/talkTiming.ts";
+import {
+  TALK_IDLE_MS,
+  TALK_PAUSE_MS,
+} from "../../packages/protocol/talkTiming.ts";
 import { deviceVoices } from "./tutorVoices";
 import type { Language } from "../model";
 import type { TalkControls, TalkEvents, TalkPhase } from "./liveTalk";
@@ -31,6 +34,7 @@ export class BrowserTalk implements TalkControls {
   private draft = "";
   private question = "";
   private timer = 0;
+  private idleTimer = 0;
   private pauseTimer = 0;
   private languageTag: string;
   constructor(
@@ -47,6 +51,7 @@ export class BrowserTalk implements TalkControls {
   private reset() {
     this.revision++;
     clearTimeout(this.pauseTimer);
+    clearTimeout(this.idleTimer);
     clearTimeout(this.timer);
     if (this.recognition) {
       const r = this.recognition;
@@ -98,7 +103,12 @@ export class BrowserTalk implements TalkControls {
     r.onstart = () => {
       if (revision === this.revision) {
         this.listening = true;
-        if (!this.draft) this.phase("ready");
+        if (!this.draft) {
+          this.phase("ready");
+          this.idleTimer = window.setTimeout(() => {
+            if (revision === this.revision && !this.draft) this.stop();
+          }, TALK_IDLE_MS);
+        }
       }
     };
     r.onresult = (e) => {
@@ -108,6 +118,7 @@ export class BrowserTalk implements TalkControls {
         .join(" ")
         .trim();
       if (this.draft) {
+        clearTimeout(this.idleTimer);
         this.phase("hearing");
         this.events.caption(this.draft);
         this.events.level(0.5);
@@ -193,7 +204,10 @@ export class BrowserTalk implements TalkControls {
       const answer = preview ?? (await this.ask(question));
       if (rev !== this.revision) return;
       this.events.caption(answer);
-      if (!preview) this.events.answer(question, answer);
+      if (!preview) {
+        this.events.answer(question, answer);
+        this.events.lesson?.(answer, true);
+      }
       const synth = window.speechSynthesis;
       if (!synth) {
         this.stop();

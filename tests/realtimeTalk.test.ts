@@ -54,6 +54,7 @@ it("keeps one call through a greeting, interruption and follow-up, then releases
   const events = {
     phase: vi.fn(),
     answer: vi.fn(),
+    lesson: vi.fn(),
     caption: vi.fn(),
     level: vi.fn(),
     error: vi.fn(),
@@ -74,7 +75,10 @@ it("keeps one call through a greeting, interruption and follow-up, then releases
     emit("output_audio_buffer.stopped", { response_id: id });
   }
   reply("welcome", "Hello");
+  vi.advanceTimersByTime(11000);
+  expect(stop).not.toHaveBeenCalled();
   finish("welcome");
+  expect(events.lesson).not.toHaveBeenCalled();
   expect(events.answer).not.toHaveBeenCalled();
   reply("first", "Long answer");
   emit("input_audio_buffer.speech_started");
@@ -83,12 +87,17 @@ it("keeps one call through a greeting, interruption and follow-up, then releases
   emit("input_audio_buffer.speech_stopped");
   reply("second", "Short answer");
   finish("second");
+  expect(events.lesson).toHaveBeenLastCalledWith("Short answer", true);
   expect(events.answer).toHaveBeenCalledTimes(1);
   expect(events.answer).toHaveBeenCalledWith("Voice question", "Short answer");
   expect(negotiate).toHaveBeenCalledTimes(1);
   reply("third", "Wait");
   talk.interrupt();
   expect(send.mock.calls.at(-1)?.[0]).toContain("output_audio_buffer.clear");
+  vi.advanceTimersByTime(9999);
+  expect(stop).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(events.phase).toHaveBeenLastCalledWith("idle");
   talk.stop();
   expect(stop).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();

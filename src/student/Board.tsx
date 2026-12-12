@@ -12,8 +12,8 @@ import {
   ScanLine,
   Sparkles,
 } from "lucide-react";
-import { MathText } from "./MathText";
-import { fileHint } from "./attachments";
+import { WorkedLesson } from "./WorkedLesson";
+import { solvePage } from "./lesson";
 import { Graph } from "./Graph";
 import { findGraph } from "./graphs";
 import { sketchTrend } from "./sketchTrend";
@@ -190,25 +190,16 @@ export function Board({
         material = await decode();
         if (!material) return;
       }
-      const question = prompt.trim() || material || "Explain this page.";
-      const combined =
-        prompt.trim() && material
-          ? question + "\n\nMy page:\n" + material
-          : question;
-      let response: TurnOutput;
-      if (combined.length <= 500) response = await w.ask(combined, language);
-      else {
-        const passage = {
-          name: page.title.trim() || "Notebook",
-          page: 1,
-          text: material,
-        };
-        const task = prompt.trim() || "Explain my notebook page.";
-        response = w.askFile
-          ? await w.askFile(task, language, passage)
-          : fileHint(passage, task, language);
-      }
-      const entry = { question: combined, response };
+      const question = prompt.trim() || material;
+      const response = await solvePage(
+        w,
+        language,
+        page.title,
+        material,
+        page.replies,
+        prompt.trim(),
+      );
+      const entry = { question, response };
       setBook((old) => ({
         ...old,
         pages: old.pages.map((p) =>
@@ -217,8 +208,8 @@ export function Board({
       }));
       setPrompt("");
       requestAnimationFrame(() =>
-        responseEnd.current?.scrollIntoView({
-          block: "nearest",
+        responseEnd.current?.previousElementSibling?.scrollIntoView({
+          block: "start",
           behavior: "smooth",
         }),
       );
@@ -371,6 +362,20 @@ export function Board({
               <Plus size={15} />
               New page
             </button>
+            <button
+              className="ink-button finish-page"
+              disabled={
+                pending ||
+                reading ||
+                (!prompt.trim() &&
+                  !content.trim() &&
+                  !(page.mode === "Freehand" && page.lines.length))
+              }
+              onClick={() => void ask()}
+            >
+              <Check size={16} />
+              {reading ? "Reading…" : pending ? "Working…" : "Done"}
+            </button>
           </footer>
         </section>
         <section className="canvas-tutor surface">
@@ -387,8 +392,8 @@ export function Board({
               </span>
               <h3>Work through this page</h3>
               <p>
-                Ask about a step, a sketch, or an equation. Your answer stays
-                with this page.
+                Write or draw, then choose Done. Ask follow-up questions here or
+                add to your drawing.
               </p>
             </div>
           )}
@@ -410,9 +415,12 @@ export function Board({
                     <Sparkles size={13} />
                     TR Tutor
                   </strong>
-                  <div className="canvas-answer">
-                    <MathText text={r.response.text} />
-                  </div>
+                  <WorkedLesson
+                    question={r.question}
+                    text={r.response.text}
+                    graph={false}
+                    visual={visible && i === page.replies.length - 1}
+                  />
                   {graph && <Graph graph={graph} />}
                   {r.response.visual && <FractionBoard interactive />}
                   {r.response.source && <small>{r.response.source}</small>}
@@ -440,7 +448,11 @@ export function Board({
           >
             <textarea
               aria-label="Ask about this page"
-              placeholder="Ask about this page…"
+              placeholder={
+                page.replies.length
+                  ? "Ask about a step or your next idea…"
+                  : "Ask about this page…"
+              }
               disabled={pending}
               rows={2}
               maxLength={500}
@@ -452,7 +464,9 @@ export function Board({
               disabled={
                 pending ||
                 reading ||
-                (!prompt.trim() && !content.trim() && !page.lines.length)
+                (!prompt.trim() &&
+                  !content.trim() &&
+                  !(page.mode === "Freehand" && page.lines.length))
               }
             >
               {pending ? "Working…" : "Ask tutor"}

@@ -1,3 +1,4 @@
+import { TALK_IDLE_MS } from "../../packages/protocol/talkTiming";
 import type { TalkControls, TalkEvents, TalkPhase } from "./liveTalk";
 
 type Negotiate = (sdp: string, signal: AbortSignal) => Promise<Response>;
@@ -64,12 +65,14 @@ export class RealtimeTalk implements TalkControls {
           ? 25000
           : phase === "speaking"
             ? 120000
-            : 60000;
+            : phase === "ready"
+              ? TALK_IDLE_MS
+              : 60000;
     this.timer = window.setTimeout(
       () =>
         this.fail(
           phase === "ready"
-            ? "Conversation ended after a minute of silence."
+            ? "Conversation ended after 10 seconds of silence."
             : "Live voice timed out. Resume to reconnect.",
         ),
       timeout,
@@ -215,6 +218,7 @@ export class RealtimeTalk implements TalkControls {
       case "response.output_audio_transcript.delta":
         this.transcript += event.delta ?? "";
         this.events.caption(this.transcript);
+        if (!this.welcome) this.events.lesson?.(this.transcript, false);
         break;
       case "response.done":
         this.generating = false;
@@ -223,6 +227,8 @@ export class RealtimeTalk implements TalkControls {
           return;
         }
         if (event.response?.status === "cancelled") this.transcript = "";
+        if (!this.welcome && this.transcript)
+          this.events.lesson?.(this.transcript, true);
         this.finish();
         break;
       case "output_audio_buffer.stopped":

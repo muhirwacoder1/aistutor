@@ -110,10 +110,16 @@ it("protects pending answers, recovers suspended playback and replays without a 
     const wav = await (await fetch(media.src)).arrayBuffer();
     expect(new DataView(wav).getUint32(24, true)).toBe(24000);
     expect([...new Uint8Array(wav, 44)]).toEqual([1, 2, 3, 4]);
+    vi.useFakeTimers();
     media.onended();
     expect(events.phase).toHaveBeenLastCalledWith("ready");
     expect(ask).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(9999);
+    expect(events.phase).toHaveBeenLastCalledWith("ready");
+    vi.advanceTimersByTime(1);
+    expect(events.phase).toHaveBeenLastCalledWith("idle");
   } finally {
     session.stop();
+    vi.useRealTimers();
   }
 });

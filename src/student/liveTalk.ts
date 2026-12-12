@@ -1,3 +1,4 @@
+import { TALK_IDLE_MS } from "../../packages/protocol/talkTiming";
 import { talkModule } from "./talkEngine";
 import { wavBuffer } from "./recordVoice";
 import { playVoiceResponse } from "./audioTurn";
@@ -7,6 +8,7 @@ import { StreamPlayback } from "./streamPlayback";
 export type TalkPhase =
   "idle" | "opening" | "ready" | "hearing" | "waiting" | "speaking" | "failed";
 export type TalkEvents = {
+  lesson?: (text: string, complete: boolean) => void;
   blocked?: (blocked: boolean) => void;
   replayable?: (available: boolean) => void;
   phase: (phase: TalkPhase) => void;
@@ -72,8 +74,10 @@ export class LiveTalk implements TalkControls {
       clearTimeout(this.idleTimer);
       this.idleTimer = window.setTimeout(() => {
         this.stop();
-        this.events.error("The conversation ended after a minute of silence.");
-      }, 60000);
+        this.events.error(
+          "The conversation ended after 10 seconds of silence.",
+        );
+      }, TALK_IDLE_MS);
     } else clearTimeout(this.idleTimer);
   }
   setHandsFree(enabled: boolean) {
@@ -390,10 +394,14 @@ export class LiveTalk implements TalkControls {
           if (current()) {
             this.partial = text;
             this.events.caption(text);
+            if (wav) this.events.lesson?.(text, false);
           }
         },
       );
-      if (current()) clearTimeout(this.watchdog);
+      if (current()) {
+        clearTimeout(this.watchdog);
+        if (wav && answer) this.events.lesson?.(answer, true);
+      }
       completed = true;
       finish();
     } catch (e) {
