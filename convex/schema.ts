@@ -10,6 +10,7 @@ export default defineSchema({
     subject: v.string(),
     schoolId: v.id("schools"),
     role,
+    premium: v.optional(v.boolean()),
   }).index("by_subject", ["subject"]),
   curriculum: defineTable({
     schoolId: v.id("schools"),

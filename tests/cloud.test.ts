@@ -181,3 +181,37 @@ it("sends one authorized audio turn with only the student's published lessons",a
   expect(infer.mock.calls[1][1].body).not.toContain(batch.title);
   expect(infer).toHaveBeenCalledTimes(2);
 });
+
+it("keeps standard students on OpenRouter and enforces premium access on the server", async () => {
+  const {db, student, other} = await fixture();
+  vi.stubEnv("OPENROUTER_API_KEY", "router-fixture");
+  vi.stubEnv("OPENAI_REALTIME_API_KEY", "premium-fixture");
+  const call = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === "https://api.openai.com/v1/realtime/calls") return new Response("v=0 answer");
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      model: "openai/gpt-audio-mini", audio: {voice: "coral"}, stream: true
+    });
+    return new Response("data: [DONE]\n\n");
+  });
+  vi.stubGlobal("fetch", call);
+  const post = (body: object) => ({method:"POST", body:JSON.stringify({...data,language:"en",history:[],...body})});
+  const offer = post({sdp:"v=0 offer",premium:true});
+  expect((await student.query(refs.whoAmI, {}))?.realtime).toBeUndefined();
+  expect((await student.fetch("/talk", offer)).status).toBe(403);
+  expect(call).not.toHaveBeenCalled();
+  for (const body of [{greeting:true, firstName:"Alex"}, {audio:"UklGRg=="}]) {
+    expect((await student.fetch("/talk",post(body))).status).toBe(200);
+  }
+  expect(call).toHaveBeenCalledTimes(2);
+  await db.run(async ctx=>{
+    const member=await ctx.db.query("memberships").withIndex("by_subject",q=>q.eq("subject","user_stu")).unique();
+    await ctx.db.patch(member!._id,{premium:true});
+  });
+  expect((await student.query(refs.whoAmI,{}))?.realtime).toBe(true);
+  expect((await other.fetch("/talk",offer)).status).toBe(403);
+  expect((await student.fetch("/talk",offer)).status).toBe(200);
+  expect(call.mock.calls.at(-1)?.[0]).toBe("https://api.openai.com/v1/realtime/calls");
+  vi.stubEnv("OPENAI_REALTIME_API_KEY","");
+  expect((await student.fetch("/talk",offer)).status).toBe(403);
+});

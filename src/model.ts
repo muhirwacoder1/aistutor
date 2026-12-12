@@ -10,6 +10,7 @@ export type Mark={student:string;name:string;course:string;topic:string;correct:
 export type Workspace = {
   setSchoolMember?: (subject:string, role:"student" | "teacher") => Promise<null>;
   assignments?:Assignment[]; marks?:Mark[]; assign?:(exercise:Exercise)=>Promise<void>; submit?:(id:string,choice:number)=>Promise<boolean>;
+  realtime?:boolean;
   askAudio?:import('./student/audioTurn').AskAudio;
   transcribe?:(audio:string,language:Language,progress?:(message:string)=>void)=>Promise<string>;
   synthesize?:(text:string)=>Promise<ArrayBuffer>;

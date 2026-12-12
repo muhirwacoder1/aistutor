@@ -12,9 +12,13 @@ A hosted React application with a Clerk sign-in and Convex Cloud backend. The st
 
 VITE_TR_GRADE and VITE_TR_COURSE optionally set the active grade and course, with defaults P4 and Mathematics. A deployment with neither service setting opens a clearly labeled interactive sample. Sample questions and edits live only in the current tab. A partially configured deployment shows a configuration error. The connected tutor answers across academic subjects and uses published pages when relevant. The learner workspace is intended for adult pilot testing until the project's consent, safeguarding and school deployment requirements are complete.
 
-## Talk through OpenRouter
+## Talk
 
-Talk uses `openai/gpt-audio-mini` for audio input and streamed speech output. Opening **Talk** plays a greeting using an available local voice and starts listening. Choose **Skip greeting** to speak immediately. A pause or **Send now** sends each question. Talk listens again after playback. Speak over a reply on devices with echo cancellation or choose **Interrupt**. **End conversation** releases the microphone, as does leaving Talk or a minute of inactivity while listening. The server includes the student's language, recent conversation and published lesson excerpts. The browser schedules the returned PCM packets as they arrive. OpenRouter bills this paid model per use.
+Opening **Talk** starts a session. Connected modes generate the greeting and replies in the same cloud voice. The unsigned demo uses the browser’s speech service.
+
+**Live** uses a persistent WebRTC audio connection to OpenAI after Convex verifies student access. Convex requires both `premium: true` on the student’s membership and a server-only `OPENAI_REALTIME_API_KEY`. Only trusted backend operators can set the membership field. Existing memberships default to standard. This uses separate OpenAI billing for `gpt-realtime-2.1`. During a call microphone audio streams directly to OpenAI. Convex supplies lesson context during setup. Live mode has no web search. Remove the setting to return to Audio Mini.
+
+**Audio Mini** uses `openai/gpt-audio-mini` through OpenRouter for all standard students, plus premium students when the live key is absent or WebRTC is unavailable. A pause or **Send now** sends each question. Talk listens again after playback. Speak over a reply on devices with echo cancellation or choose **Interrupt**. **End conversation** releases the microphone, as does leaving Talk or a minute of inactivity while listening. The server includes the student's language, recent conversation and published lesson excerpts. The browser schedules the returned PCM packets as they arrive. OpenRouter bills this paid model per use.
 
 For the local preview, run `npm ci`, `npm run build` and `npm run preview:openrouter`. Enter the OpenRouter key at the hidden prompt, then open the printed URL. For signed-in Talk, set `OPENROUTER_API_KEY` on the matching Convex deployment and deploy the included Convex HTTP action and frontend. The frontend obtains a Clerk token before calling the deployment's `/talk` route. The chat provider setting is independent.
 

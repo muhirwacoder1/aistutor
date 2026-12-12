@@ -72,3 +72,31 @@ it("continues from knowledge when the provider rejects search with streamed audi
   expect(calls[2].audio.voice).toBe("sage");
   expect(calls[2].tools).toBeUndefined();
 });
+
+it("greets in the selected Audio Mini voice without uploading a fake recording",async()=>{
+ const {voiceTurn,voiceInput}=await import("../services/models/voiceTurn");
+ vi.stubEnv("OPENROUTER_API_KEY","fixture");
+ vi.stubGlobal("fetch",async(_url:string,init:RequestInit)=>{
+   const payload=JSON.parse(String(init.body));
+   expect(payload.audio.voice).toBe("ash");
+   expect(payload.tools).toBeUndefined();
+   expect(payload.messages.at(-1).content).toEqual([{type:"text",text:expect.stringContaining("Alex")}]);
+   return new Response("data: [DONE]\n\n");
+ });
+ await voiceTurn(voiceInput.parse({greeting:true,firstName:"Alex",voice:"ash",language:"en",history:[],grade:"P4",course:"Mathematics"}),[],new AbortController().signal);
+});
+
+it("negotiates continuous speech and interruption with a server-only key",async()=>{
+ const {openCall}=await import("../services/models/voiceTurn");
+ vi.stubEnv("OPENAI_REALTIME_API_KEY","fixture");
+ vi.stubGlobal("fetch",async(_url:string,init:RequestInit)=>{
+  const form=init.body as FormData;
+  const session=JSON.parse(String(form.get("session")));
+  expect(session.audio.input.turn_detection.interrupt_response).toBe(true);
+  expect(session.audio.output.voice).toBe("sage");
+  expect(session.instructions).toContain("Equivalent fractions");
+  expect(form.get("sdp")).toBe("v=0 offer");
+  return new Response("v=0 answer");
+ });
+ expect(await openCall({sdp:"v=0 offer",voice:"sage",language:"en",history:[],grade:"P4",course:"Mathematics"},[{title:"Equivalent fractions",page:1,excerpt:"Example"}],new AbortController().signal)).toBe("v=0 answer");
+});

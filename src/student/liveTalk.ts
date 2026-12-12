@@ -69,7 +69,7 @@ export class LiveTalk implements TalkControls {
       }, 60000);
     } else clearTimeout(this.idleTimer);
   }
-  async start() {
+  async start(greet = false) {
     this.enter("opening");
     this.idleTimer = window.setTimeout(
       () =>
@@ -114,7 +114,8 @@ export class LiveTalk implements TalkControls {
       this.input.connect(this.capture!);
       this.capture!.connect(this.gain);
       this.gain.connect(audio.destination);
-      this.enter("ready");
+      if (greet) this.submit("");
+      else this.enter("ready");
     } catch (e) {
       if (this.closed) return;
       this.failSession(
@@ -205,7 +206,7 @@ export class LiveTalk implements TalkControls {
     if (this.phase === "failed" && this.lastWav) this.submit(this.lastWav);
   }
   private keepInterruptedAnswer() {
-    if (this.heardReply && this.partial.trim())
+    if (this.lastWav && this.heardReply && this.partial.trim())
       this.events.answer("Voice question", this.partial.trim() + " …");
     this.partial = "";
     this.heardReply = false;
@@ -239,7 +240,7 @@ export class LiveTalk implements TalkControls {
       answer = "";
     const finish = () => {
       if (!current() || !completed || playing) return;
-      if (answer) this.events.answer("Voice question", answer);
+      if (wav && answer) this.events.answer("Voice question", answer);
       this.cancelReply();
       this.lastWav = "";
       this.detector.reset();
@@ -251,7 +252,7 @@ export class LiveTalk implements TalkControls {
       if (!current()) return;
       this.cancelReply();
       this.events.level(0);
-      this.enter("failed");
+      this.enter(wav ? "failed" : "ready");
       this.events.error(
         "The voice service took too long. Retry this question or speak again.",
       );
@@ -317,7 +318,7 @@ export class LiveTalk implements TalkControls {
       if (!current()) return;
       this.cancelReply();
       this.events.level(0);
-      this.enter("failed");
+      this.enter(wav ? "failed" : "ready");
       this.events.error(
         e instanceof Error
           ? e.message

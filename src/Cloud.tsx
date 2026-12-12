@@ -12,7 +12,7 @@ const assignRef=makeFunctionReference<"mutation",Exercise&{grade:string;course:s
 const assignmentsRef=makeFunctionReference<"query",{grade:string;course:string},Assignment[]>("school:assignedExercises");
 const submitRef=makeFunctionReference<"mutation",{id:string;choice:number},boolean>("school:submitExercise");
 const marksRef=makeFunctionReference<"query",{},Mark[]>("school:recentMarks");
-const me = makeFunctionReference<"query", {}, {role:Role;school:string;openRouterTest?:boolean}|null>("school:whoAmI");
+const me = makeFunctionReference<"query", {}, {role:Role;school:string;realtime?:boolean;openRouterTest?:boolean}|null>("school:whoAmI");
 type Pagination = {paginationOpts:{numItems:number;cursor:string|null}};
 type PageResult = { items:ReviewItem[]; cursor:string|null };
 const shelf = makeFunctionReference<"query", Pagination&{grade:string;course:string}, PageResult>("school:shelf");
@@ -24,7 +24,7 @@ const transcribe=makeFunctionReference<"action",{image:string},string>("school:r
 const add = makeFunctionReference<"mutation",Batch&{grade:string;course:string;importKey:string},{count:number}>("school:addPages");
 const publish = makeFunctionReference<"mutation",{id:string;nextStatus:"pending"|"published"},ReviewItem>("school:publish");
 
-function Workspace({role,school,openRouterTest,learnerId}:{role:Role;school:string;learnerId:string;openRouterTest?:boolean}){
+function Workspace({role,school,realtime,openRouterTest,learnerId}:{role:Role;school:string;learnerId:string;realtime?:boolean;openRouterTest?:boolean}){
   const {getToken,sessionClaims}=useAuth();
   const [cursor,setCursor]=useState<string|null>(null);
   const [previous,setPrevious]=useState<ReviewItem[]>([]);
@@ -39,7 +39,7 @@ function Workspace({role,school,openRouterTest,learnerId}:{role:Role;school:stri
   const {user}=useUser(),read=useAction(transcribe),tts=useAction(ttsRef);
   const fileTutor=useAction(fileRef),askTutor=useAction(ask),addPages=useMutation(add),publishPage=useMutation(publish);
   const rows=[...new Map([...previous,...page?.items??[]].map(r=>[r.id,r])).values()];
-  return <Room account={<UserButton/>} workspace={{role,school,learnerId,setSchoolMember:role==="admin"?(subject,role)=>setMember({subject,role}):undefined,askAudio:async(input,signal)=>{
+  return <Room account={<UserButton/>} workspace={{role,school,realtime,learnerId,setSchoolMember:role==="admin"?(subject,role)=>setMember({subject,role}):undefined,askAudio:async(input,signal)=>{
     const token=await getToken(sessionClaims?.aud==='convex'?{}:{template:'convex'});
     if(!token)throw Error('Sign in again to use Talk.');
     const cloud=new URL(window.TR_CONFIG?.convexUrl || import.meta.env.VITE_CONVEX_URL);

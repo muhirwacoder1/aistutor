@@ -139,16 +139,20 @@ export const recentTurns = query({
   },
 });
 
+function hasPremiumVoice(membership: {role: string; premium?: boolean}) {
+  return membership.role === "student" && membership.premium === true && Boolean(process.env.OPENAI_REALTIME_API_KEY);
+}
+
 export const whoAmI = query({
   args: {},
-  returns: v.union(v.null(), v.object({ role: roleValidator, school: v.string(), openRouterTest:v.optional(v.boolean()) })),
+  returns: v.union(v.null(), v.object({ role: roleValidator, school: v.string(), realtime:v.optional(v.boolean()), openRouterTest:v.optional(v.boolean()) })),
   handler: async (ctx) => {
     const user = await ctx.auth.getUserIdentity();
     if (!user) return null;
     const membership = await ctx.db.query("memberships").withIndex("by_subject", q => q.eq("subject", user.subject)).unique();
     if (!membership) return null;
     const school = await ctx.db.get(membership.schoolId);
-    return school ? { role: membership.role, school: school.name, ...(testingOpenRouter()?{openRouterTest:true}:{}) } : null;
+    return school ? { role: membership.role, school: school.name, ...(hasPremiumVoice(membership)?{realtime:true}:{}), ...(testingOpenRouter()?{openRouterTest:true}:{}) } : null;
   },
 });
 
@@ -234,9 +238,10 @@ export const saveAnswer = internalMutation({
 
 // Include a bounded semantic candidate pool even when a paraphrase has no keyword hits.
 export const testLessonPool = internalQuery({
-  args:{grade:v.string(),course:v.string()},returns:v.array(reviewValidator),
-  handler:async(ctx,{grade,course})=>{
+  args:{grade:v.string(),course:v.string(),premiumVoice:v.optional(v.boolean())},returns:v.array(reviewValidator),
+  handler:async(ctx,{grade,course,premiumVoice})=>{
     const student=await member(ctx,"student");
+    if (premiumVoice && !hasPremiumVoice(student)) throw new ConvexError("Premium voice unavailable.");
     const rows=await ctx.db.query("curriculum").withIndex("by_scope",q=>q.eq("schoolId",student.schoolId)
       .eq("status","published").eq("grade",grade).eq("course",course)).order("desc").take(12);
     return rows.map(toReview);

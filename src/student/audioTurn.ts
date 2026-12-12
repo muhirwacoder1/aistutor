@@ -1,6 +1,6 @@
-import type {VoiceInput} from "../../services/models/voiceTurn";
+import type {VoiceInput,VoiceOffer} from "../../services/models/voiceTurn";
 
-export type AskAudio=(input:VoiceInput,signal:AbortSignal)=>Promise<Response>;
+export type AskAudio=(input:VoiceInput|VoiceOffer,signal:AbortSignal)=>Promise<Response>;
 
 export async function playVoiceResponse(response:Response, packet:(bytes:Uint8Array)=>void, caption:(text:string)=>void) {
   if(!response.ok){

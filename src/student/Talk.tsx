@@ -1,3 +1,4 @@
+import { RealtimeTalk } from "./realtimeTalk";
 import { useEffect, useRef, useState } from "react";
 import { greetingText, playGreeting } from "./greeting";
 import { VoiceField } from "./VoiceField";
@@ -129,13 +130,19 @@ export function Talk({
     setGreeting(false);
     if (document.hidden) return;
     const session = makeSession();
-    setCaption(greetingText(language, workspace.firstName));
+    if (sample) setCaption(greetingText(language, workspace.firstName));
     void session.start();
   }
   useEffect(() => {
     if (!entering.current || disabled) return;
     entering.current = false;
     if (document.hidden) return;
+    if (workspace.askAudio) {
+      const session = makeSession();
+      if (session instanceof LiveTalk) void session.start(true);
+      else void session.start();
+      return;
+    }
     const welcome = greetingText(language, workspace.firstName);
     setCaption(welcome);
     setPhase("speaking");
@@ -165,31 +172,46 @@ export function Talk({
         setCue({ turn: ++serial.current, motion: answerMotion(answer) });
       },
     };
-    const session = workspace.askAudio
-      ? new LiveTalk((audio, signal) => {
-          const { workspace: w, language: lang } = current.current;
-          return w.askAudio!(
-            {
-              audio,
-              voice: cloudVoice,
-              language: lang,
-              grade,
-              course,
-              history: recent.current.map((t) => ({
-                question: t.question.slice(0, 500),
-                answer: t.answer.slice(0, 1200),
-              })),
-            },
-            signal,
-          );
-        }, events)
-      : new BrowserTalk(
-          language,
-          async (text) =>
-            (await current.current.workspace.ask(text, language)).text,
-          events,
-          selected?.value ?? "",
-        );
+    const context = () => ({
+      voice: cloudVoice,
+      language,
+      grade,
+      course,
+      history: recent.current.map((t) => ({
+        question: t.question.slice(0, 500),
+        answer: t.answer.slice(0, 1200),
+      })),
+    });
+    const ask = workspace.askAudio;
+    const session =
+      ask && workspace.realtime && typeof RTCPeerConnection !== "undefined"
+        ? new RealtimeTalk(
+            (sdp, signal) => ask({ ...context(), sdp }, signal),
+            events,
+            greetingText(language, workspace.firstName),
+          )
+        : ask
+          ? new LiveTalk(
+              (audio, signal) =>
+                ask(
+                  audio
+                    ? { ...context(), audio }
+                    : {
+                        ...context(),
+                        greeting: true,
+                        firstName: workspace.firstName?.slice(0, 50),
+                      },
+                  signal,
+                ),
+              events,
+            )
+          : new BrowserTalk(
+              language,
+              async (text) =>
+                (await current.current.workspace.ask(text, language)).text,
+              events,
+              selected?.value ?? "",
+            );
     controls.current = session;
     return session;
   }
@@ -205,7 +227,12 @@ export function Talk({
     <section className="talk-page voice-room" data-state={phase}>
       <header className="voice-header">
         <span>
-          {grade} · {course}
+          {grade} · {course}{" "}
+          {sample
+            ? "· Demo"
+            : workspace.realtime && typeof RTCPeerConnection !== "undefined"
+              ? "· Premium Live"
+              : "· Audio Mini"}
         </span>
         <div>
           <label className="voice-picker">
