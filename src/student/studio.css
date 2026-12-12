@@ -1828,3 +1828,16 @@
     height: calc(100dvh - 125px);
   }
 }
+
+.voice-room .talk-options,
+.voice-room .talk-options label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.voice-room .talk-options label { cursor: pointer; }
+.voice-room .talk-options input { accent-color: currentColor; width: 17px; height: 17px; }

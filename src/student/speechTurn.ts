@@ -1,6 +1,6 @@
 import { wavBuffer } from "./recordVoice";
 export const FRAME_MS = 20;
-const PRE_ROLL = 9;
+const PRE_ROLL = 16;
 const TAIL = 4;
 const MAX_FRAMES = 43_000 / FRAME_MS;
 
@@ -38,7 +38,7 @@ export class SpeechTurn {
     return frames.length ? frames : undefined;
   }
 
-  push(frame: Int16Array, tutorSpeaking: boolean): Detection {
+  push(frame: Int16Array, replyPending: boolean): Detection {
     let energy = 0;
     for (const value of frame) energy += value * value;
     const rms = Math.sqrt(energy / frame.length) / 32768;
@@ -46,16 +46,17 @@ export class SpeechTurn {
     if (this.startupFrames++ < 8 && rms < 0.022)
       this.floor += (rms - this.floor) * 0.4;
     const gate = Math.max(
-      tutorSpeaking ? 0.032 : 0.009,
-      this.floor * (tutorSpeaking ? 4 : 2.8),
+      replyPending ? 0.046 : 0.016,
+      this.floor * (replyPending ? 4 : 2.8),
     );
     const voiced = rms >= (this.speaking ? gate * 0.66 : gate);
     if (!this.speaking) {
       if (!voiced) this.floor += 0.035 * (Math.min(rms, 0.025) - this.floor);
       this.preRoll.push(frame);
       if (this.preRoll.length > PRE_ROLL) this.preRoll.shift();
-      this.onset = voiced ? this.onset + 1 : 0;
-      if (this.onset < (tutorSpeaking ? 7 : 3)) return { volume };
+      // Allow short dips between syllables, but reject isolated impacts.
+      this.onset = voiced ? this.onset + 1 : Math.max(0, this.onset - 2);
+      if (this.onset < (replyPending ? 11 : 5)) return { volume };
       this.frames = this.preRoll;
       this.preRoll = [];
       return { started: true, volume };

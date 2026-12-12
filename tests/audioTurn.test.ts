@@ -28,3 +28,11 @@ it("finishes playback on the provider's terminal event without waiting for an ex
   const terminal='data: '+JSON.stringify({choices:[{finish_reason:"stop",delta:{}}]})+'\n\n';
   expect(await playVoiceResponse(sse(chunk({data:"AAA=",transcript:"Hello."})+terminal),vi.fn(),vi.fn())).toBe("Hello.");
 });
+
+it("keeps a text-only provider answer visible when no sound arrives", async()=>{
+  const caption=vi.fn(),packet=vi.fn();
+  const data=["Two plus ","three is five."].map(content=>"data: "+JSON.stringify({choices:[{delta:{content}}]})+"\n\n").join("");
+  await expect(playVoiceResponse(sse(data+"data: [DONE]\n\n"),packet,caption)).rejects.toThrow("without sound");
+  expect(packet).not.toHaveBeenCalled();
+  expect(caption).toHaveBeenLastCalledWith("Two plus three is five.");
+});

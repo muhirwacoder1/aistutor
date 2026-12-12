@@ -1,3 +1,4 @@
+import { wavBuffer } from "./recordVoice";
 import { playVoiceResponse } from "./audioTurn";
 import { encodeTurn, SpeechTurn } from "./speechTurn";
 import { StreamPlayback } from "./streamPlayback";
@@ -5,6 +6,8 @@ import { StreamPlayback } from "./streamPlayback";
 export type TalkPhase =
   "idle" | "opening" | "ready" | "hearing" | "waiting" | "speaking" | "failed";
 export type TalkEvents = {
+  blocked?: (blocked: boolean) => void;
+  replayable?: (available: boolean) => void;
   phase: (phase: TalkPhase) => void;
   caption: (text: string) => void;
   level: (volume: number) => void;
@@ -27,7 +30,7 @@ const openMicrophone = () =>
       channelCount: 1,
       echoCancellation: true,
       noiseSuppression: true,
-      autoGainControl: true,
+      autoGainControl: false,
     },
     video: false,
   });
@@ -48,6 +51,9 @@ export class LiveTalk implements TalkControls {
   private watchdog = 0;
   private lastMeter = 0;
   private echoUntil = 0;
+  private handsFree = true;
+  private replayBlob?: Blob;
+  private media?: HTMLAudioElement;
   private canInterrupt = true;
   private partial = "";
   private heardReply = false;
@@ -69,6 +75,56 @@ export class LiveTalk implements TalkControls {
       }, 60000);
     } else clearTimeout(this.idleTimer);
   }
+  setHandsFree(enabled: boolean) {
+    this.handsFree = enabled;
+    if (this.phase === "waiting" || this.phase === "speaking")
+      this.detector.reset();
+  }
+
+  enableSound() {
+    const audio = this.ctx;
+    if (!audio || this.closed) return;
+    void audio
+      .resume()
+      .then(() => {
+        if (!this.closed) this.events.blocked?.(audio.state !== "running");
+      })
+      .catch(() => {
+        if (!this.closed) this.events.blocked?.(true);
+      });
+  }
+
+  private clearMedia() {
+    if (!this.media) return;
+    this.media.onended = this.media.onerror = null;
+    this.media.pause();
+    URL.revokeObjectURL(this.media.src);
+    this.media = undefined;
+  }
+
+  replay() {
+    if (this.closed || this.phase !== "ready" || !this.replayBlob) return;
+    const media = new Audio();
+    this.media = media;
+    this.detector.reset();
+    this.enter("speaking");
+    this.events.error("");
+    const done = (failed: boolean) => {
+      if (this.media !== media) return;
+      this.clearMedia();
+      this.echoUntil = performance.now() + 250;
+      this.enter("ready");
+      if (failed)
+        this.events.error(
+          "Playback failed. Check your media output and try again.",
+        );
+    };
+    media.onended = () => done(false);
+    media.onerror = () => done(true);
+    media.src = URL.createObjectURL(this.replayBlob);
+    void media.play().catch(() => done(true));
+  }
+
   async start(greet = false) {
     this.enter("opening");
     this.idleTimer = window.setTimeout(
@@ -91,7 +147,12 @@ export class LiveTalk implements TalkControls {
         }
         this.mic = mic;
       });
-      await Promise.all([microphone, audio.resume(), this.makeCapture(audio)]);
+      // A blocked resume may stay pending until the next tap.
+      audio.onstatechange = () => {
+        if (!this.closed) this.events.blocked?.(audio.state !== "running");
+      };
+      this.enableSound();
+      await Promise.all([microphone, this.makeCapture(audio)]);
       if (this.closed) return;
       const mic = this.mic!,
         track = mic.getAudioTracks()[0];
@@ -102,12 +163,7 @@ export class LiveTalk implements TalkControls {
         this.failSession(
           "The microphone disconnected. Choose a microphone and start again.",
         );
-      audio.onstatechange = () => {
-        if (!this.closed && audio.state !== "running")
-          this.failSession(
-            "Audio was paused by this device. Start the conversation again.",
-          );
-      };
+      this.events.blocked?.(audio.state !== "running");
       this.input = audio.createMediaStreamSource(mic);
       this.gain = audio.createGain();
       this.gain.gain.value = 0;
@@ -167,12 +223,14 @@ export class LiveTalk implements TalkControls {
   private frame(data: Int16Array) {
     if (this.closed || this.phase === "opening") return;
     const now = performance.now();
+    const replying = this.phase === "waiting" || this.phase === "speaking";
     if (
+      this.media ||
       now < this.echoUntil ||
-      (this.phase === "speaking" && !this.canInterrupt)
+      (replying && (!this.canInterrupt || !this.handsFree))
     )
       return;
-    const result = this.detector.push(data, this.phase === "speaking");
+    const result = this.detector.push(data, replying);
     if (result.started) {
       this.keepInterruptedAnswer();
       this.cancelReply();
@@ -212,6 +270,7 @@ export class LiveTalk implements TalkControls {
     this.heardReply = false;
   }
   private cancelReply() {
+    this.clearMedia();
     clearTimeout(this.watchdog);
     this.request?.abort();
     this.request = undefined;
@@ -222,6 +281,8 @@ export class LiveTalk implements TalkControls {
   }
   private submit(wav: string) {
     this.cancelReply();
+    this.replayBlob = undefined;
+    this.events.replayable?.(false);
     this.lastWav = wav;
     this.events.caption("");
     this.events.error("");
@@ -238,13 +299,27 @@ export class LiveTalk implements TalkControls {
       playing = false,
       completed = false,
       answer = "";
+    // Keep only the current reply in memory for native media playback.
+    const packets: Uint8Array[] = [];
+    let size = 0;
     const finish = () => {
       if (!current() || !completed || playing) return;
+      if (size >= 2 && size % 2 === 0 && packets.length) {
+        const bytes = wavBuffer(size / 2, 24000);
+        let offset = 44;
+        for (const packet of packets) {
+          bytes.set(packet, offset);
+          offset += packet.length;
+        }
+        packets.length = 0;
+        this.replayBlob = new Blob([bytes], { type: "audio/wav" });
+        this.events.replayable?.(true);
+      }
       if (wav && answer) this.events.answer("Voice question", answer);
       this.cancelReply();
       this.lastWav = "";
       this.detector.reset();
-      this.echoUntil = performance.now() + 80;
+      this.echoUntil = performance.now() + 220;
       this.events.level(0);
       this.enter("ready");
     };
@@ -287,6 +362,9 @@ export class LiveTalk implements TalkControls {
           if (!current()) return;
           streamed = true;
           arm();
+          size += bytes.length;
+          if (size <= 8 * 1024 * 1024) packets.push(bytes);
+          else packets.length = 0;
           player.append(bytes, 24000);
           const now = performance.now();
           if (now - this.lastMeter >= 80) {
@@ -333,6 +411,9 @@ export class LiveTalk implements TalkControls {
   stop() {
     if (this.closed) return;
     this.closed = true;
+    this.replayBlob = undefined;
+    this.events.blocked?.(false);
+    this.events.replayable?.(false);
     this.cancelReply();
     clearTimeout(this.idleTimer);
     this.detector.reset();

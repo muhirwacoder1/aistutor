@@ -1,9 +1,4 @@
-import {
-  requestWithStudySearch,
-  searchUnavailable,
-  studyInstructions,
-  studySearch,
-} from "./study.ts";
+import { searchUnavailable, studyInstructions } from "./study.ts";
 import { z } from "zod";
 
 const context = z.object({
@@ -34,9 +29,6 @@ export const offerInput = context.extend({
   sdp: z.string().startsWith("v=0").max(64000),
 });
 export type VoiceInput = z.infer<typeof voiceInput>;
-
-// Cache only route capability, never audio, answers or school material.
-let retrySearchAfter = 0;
 
 export async function voiceTurn(
   input: VoiceInput,
@@ -87,8 +79,11 @@ export async function voiceTurn(
           }),
         },
       ];
-  const send = (search: boolean) =>
-    fetch("https://openrouter.ai/api/v1/chat/completions", {
+  // OpenRouter search can return HTTP 200 with only text for an audio turn.
+  // Keep the multimodal request tool-free so replies contain playable PCM.
+  const response = await fetch(
+    "https://openrouter.ai/api/v1/chat/completions",
+    {
       method: "POST",
       signal,
       headers: {
@@ -98,31 +93,20 @@ export async function voiceTurn(
       body: JSON.stringify({
         model: "openai/gpt-audio-mini",
         stream: true,
-        ...(search ? { tools: [studySearch] } : {}),
         modalities: ["text", "audio"],
         audio: { voice: input.voice ?? "coral", format: "pcm16" },
         max_tokens: greeting ? 220 : 650,
         messages: [
           {
             role: "system",
-            content: search
-              ? instructions
-              : instructions + " " + searchUnavailable,
+            content: instructions + " " + searchUnavailable,
           },
           ...history,
           { role: "user", content },
         ],
       }),
-    });
-  let retried = false;
-  const response =
-    greeting || Date.now() < retrySearchAfter
-      ? await send(false)
-      : await requestWithStudySearch((search) => {
-          if (!search) retried = true;
-          return send(search);
-        });
-  if (retried && response.ok) retrySearchAfter = Date.now() + 5 * 60_000;
+    },
+  );
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw Error(
@@ -152,13 +136,11 @@ export async function openCall(
 ) {
   const key = process.env.OPENAI_REALTIME_API_KEY;
   if (!key) throw Error("Live voice is not configured.");
-  const lessons = pages
-    .slice(0, 12)
-    .map((p) => ({
-      title: p.title,
-      page: p.page,
-      text: p.excerpt.slice(0, 500),
-    }));
+  const lessons = pages.slice(0, 12).map((p) => ({
+    title: p.title,
+    page: p.page,
+    text: p.excerpt.slice(0, 500),
+  }));
   const instructions = [
     studyInstructions,
     searchUnavailable,

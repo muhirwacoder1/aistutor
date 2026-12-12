@@ -35,7 +35,10 @@ describe("live microphone turns", () => {
     const turn = new SpeechTurn();
     expect(feed(turn, 100, 360).some((e) => e.started || e.audio)).toBe(false);
     feed(turn, 30, 0);
-    expect(feed(turn, 6, 3800, true).some((e) => e.started)).toBe(false);
+    expect(feed(turn, 70, 440).some((e) => e.started)).toBe(false);
+    feed(turn, 40, 0);
+    expect(feed(turn, 60, 1200, true).some((e) => e.started)).toBe(false);
+    expect(feed(turn, 10, 3800, true).some((e) => e.started)).toBe(false);
     expect(turn.push(frame(3800), true).started).toBe(true);
     expect(turn.finish()).toBeDefined();
   });

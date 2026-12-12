@@ -52,25 +52,25 @@ it("keeps verified web references separate from lesson citations",async()=>{
   expect(result.answer.source).toBeNull();
 });
 
-it("continues from knowledge when the provider rejects search with streamed audio",async()=>{
+it("requests playable Audio Mini output without routing speech through search",async()=>{
   const {voiceTurn}=await import("../services/models/voiceTurn");
   vi.stubEnv("OPENROUTER_API_KEY","fixture");
   const calls:Record<string,any>[]=[];
   vi.stubGlobal("fetch",async(_url:string,init:RequestInit)=>{
-    const payload=JSON.parse(String(init.body));
-    calls.push(payload);
-    return payload.tools?Response.json({error:"tools unsupported with audio"},{status:400}):new Response("data: [DONE]\n\n");
+    calls.push(JSON.parse(String(init.body)));
+    return new Response("data: [DONE]\n\n");
   });
-  await voiceTurn({language:"en",history:[],grade:"P4",course:"Mathematics",audio:"UklGRg=="},[],new AbortController().signal);
+  const question={language:"en" as const,history:[],grade:"P4",course:"Mathematics",audio:"UklGRg=="};
+  await voiceTurn(question,[],new AbortController().signal);
+  await voiceTurn({...question,voice:"sage"},[],new AbortController().signal);
   expect(calls).toHaveLength(2);
-  expect(calls[1].messages[0].content).toContain("Web search is unavailable");
-  expect(calls[1].model).toBe("openai/gpt-audio-mini");
-  expect(calls[1].tools).toBeUndefined();
-  expect(calls[1].audio.voice).toBe("coral");
-  await voiceTurn({voice:"sage",language:"en",history:[],grade:"P4",course:"Mathematics",audio:"UklGRg=="},[],new AbortController().signal);
-  expect(calls).toHaveLength(3);
-  expect(calls[2].audio.voice).toBe("sage");
-  expect(calls[2].tools).toBeUndefined();
+  expect(calls.map(c=>c.audio.voice)).toEqual(["coral","sage"]);
+  for(const call of calls){
+    expect(call.messages[0].content).toContain("Web search is unavailable");
+    expect(call.model).toBe("openai/gpt-audio-mini");
+    expect(call.tools).toBeUndefined();
+    expect(call.audio.format).toBe("pcm16");
+  }
 });
 
 it("greets in the selected Audio Mini voice without uploading a fake recording",async()=>{

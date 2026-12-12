@@ -164,7 +164,7 @@ it("sends one authorized audio turn with only the student's published lessons",a
     expect(call).toMatchObject({model:"openai/gpt-audio-mini",stream:true,modalities:["text","audio"]});
     expect(call.messages[0].content).toContain("Teach any academic subject");
     expect(call.messages[0].content).toContain("unrelated requests");
-    expect(call.tools[0].type).toBe("openrouter:web_search");
+    expect(call.tools).toBeUndefined();
     expect(call.messages.at(-1).content[0].input_audio.format).toBe("wav");
     return new Response("data: [DONE]\n\n");
   });

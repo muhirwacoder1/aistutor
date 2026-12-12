@@ -58,6 +58,15 @@ export function Talk({
     [caption, setCaption] = useState(history.at(-1)?.answer ?? ""),
     [error, setError] = useState(""),
     [level, setLevel] = useState(0);
+  const [blocked, setBlocked] = useState(false);
+  const [replayable, setReplayable] = useState(false);
+  const [handsFree, setHandsFree] = useState(() => {
+    try {
+      return localStorage.getItem("tr-talk-interrupt") !== "tap";
+    } catch {
+      return true;
+    }
+  });
   const [cue, setCue] = useState<AnswerCue>();
   const controls = useRef<TalkControls | null>(null),
     serial = useRef(0);
@@ -159,6 +168,8 @@ export function Talk({
     setCaption("");
     setCue(undefined);
     const events: TalkEvents = {
+      blocked: setBlocked,
+      replayable: setReplayable,
       phase: (next) => {
         if (isExample && next === "idle") setCaption(caption);
         setPhase(next);
@@ -212,6 +223,7 @@ export function Talk({
               events,
               selected?.value ?? "",
             );
+    if (session instanceof LiveTalk) session.setHandsFree(handsFree);
     controls.current = session;
     return session;
   }
@@ -314,6 +326,55 @@ export function Talk({
               ? "Try a sample lesson with a voice from your device."
               : "Ask a question out loud. Jump in whenever you like."}
           </p>
+        )}
+        {active && controls.current instanceof LiveTalk && (
+          <div className="talk-options">
+            <label>
+              <input
+                type="checkbox"
+                checked={handsFree}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setHandsFree(enabled);
+                  if (controls.current instanceof LiveTalk)
+                    controls.current.setHandsFree(enabled);
+                  try {
+                    localStorage.setItem(
+                      "tr-talk-interrupt",
+                      enabled ? "voice" : "tap",
+                    );
+                  } catch {
+                    /* Private browsing may disable storage. */
+                  }
+                }}
+              />
+              Interrupt by voice
+            </label>
+            {blocked ? (
+              <button
+                className="light-button"
+                onClick={() => {
+                  if (controls.current instanceof LiveTalk)
+                    controls.current.enableSound();
+                }}
+              >
+                Enable sound
+              </button>
+            ) : (
+              replayable &&
+              phase === "ready" && (
+                <button
+                  className="light-button"
+                  onClick={() => {
+                    if (controls.current instanceof LiveTalk)
+                      controls.current.replay();
+                  }}
+                >
+                  Replay audio
+                </button>
+              )
+            )}
+          </div>
         )}
         <div className="talk-actions">
           {!active ? (
