@@ -31,6 +31,7 @@ export function trialPreview():Plugin{
         res.once("close",()=>controller.abort());
         const stream=await voiceTurn(voiceInput.parse(data),examples,controller.signal);
         res.setHeader("Content-Type","text/event-stream");
+        res.setHeader("Cache-Control","no-store, no-transform");res.flushHeaders();
         await pipeline(Readable.fromWeb(stream as import("node:stream/web").ReadableStream<Uint8Array>),res);
         return;
       }

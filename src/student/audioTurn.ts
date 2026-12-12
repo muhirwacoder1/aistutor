@@ -39,6 +39,7 @@ export async function playVoiceResponse(response:Response, packet:(bytes:Uint8Ar
           emit(encoded.slice(0,end));
           encoded=encoded.slice(end);
         }
+        if(event.choices?.[0]?.finish_reason==="stop" && played){completed=true;break;}
       }
     }
   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}

@@ -37,7 +37,8 @@ export class StreamPlayback {
       this.sources.delete(source);
       if (!this.sources.size) this.onPlaying(false);
     };
-    const start = Math.max(this.context.currentTime + 0.012, this.nextStart);
+    const now = this.context.currentTime;
+    const start = this.nextStart > now ? this.nextStart : now + 0.012;
     this.nextStart = start + buffer.duration;
     source.start(start);
     if (first) this.onPlaying(true);

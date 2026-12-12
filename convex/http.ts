@@ -4,9 +4,9 @@ import {internal} from "./_generated/api";
 import {voiceInput,voiceTurn} from "../services/models/voiceTurn";
 
 const router = httpRouter();
-const headers = {"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"};
+const headers = {"Access-Control-Allow-Origin":"*","Cache-Control":"no-store, no-transform"};
 router.route({path:"/talk",method:"OPTIONS",handler:httpAction(async()=>new Response(null,{
-  status:204,headers:{...headers,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type"},
+  status:204,headers:{...headers,"Access-Control-Max-Age":"600","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type"},
 }))});
 router.route({path:"/talk",method:"POST",handler:httpAction(async(ctx,request)=>{
   const fail=(message:string,status:number)=>Response.json({error:message},{status,headers});

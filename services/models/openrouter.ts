@@ -1,4 +1,4 @@
-import {requestWithStudySearch, searchUnavailable, studyInstructions, studySearch, webReferences} from "./study.ts";
+import {requestWithStudySearch, searchUnavailable, drawingInstructions, graphInstructions, studyInstructions, studySearch, webReferences} from "./study.ts";
 import { z } from "zod";
 import type { TurnInput, TurnOutput } from "../../packages/protocol/index.ts";
 
@@ -70,7 +70,7 @@ export async function testAnswer(input:TurnInput,pages:Page[]):Promise<{answer:T
     pages.length>1?retrieve(input.text,pages).catch(()=>pages.slice(0,4)):pages,
   ]);
   const language={en:"English",rw:"Kinyarwanda",both:"English and Kinyarwanda"}[input.language];
-  const raw=await complete(studyInstructions+" Answer each distinct question once, in its original order. For solve, show steps. For practice, give an exercise. For explain, use a simple example. Use lesson citations only for parts that use them. Return JSON {parts:[{answer,page,quote}]} with one concise answer per question, a zero-based page index, and a short verbatim supporting quote. For answers from general knowledge or web sources, give the actual explanation with page:null and an empty quote. Write answers in the requested language.",JSON.stringify({task,language,question:input.text,lessons:lessons.map(p=>p.excerpt)}),true);
+  const raw=await complete(studyInstructions+graphInstructions+" Answer each distinct question once, in its original order. For solve, show steps. For practice, give an exercise. For explain, use a simple example. Use lesson citations only for parts that use them. Return JSON {parts:[{answer,page,quote}]} with one concise answer per question, a zero-based page index, and a short verbatim supporting quote. For answers from general knowledge or web sources, give the actual explanation with page:null and an empty quote. Write answers in the requested language.",JSON.stringify({task,language,question:input.text,lessons:lessons.map(p=>p.excerpt)}),true);
   const {parts}=resultSchema.parse(JSON.parse(raw.content));
   if(task==="multipart"&&parts.length===1)throw Error("The tutor combined multiple questions into a single answer.");
   const cited=new Set<Page>();
@@ -84,7 +84,7 @@ export async function testAnswer(input:TurnInput,pages:Page[]):Promise<{answer:T
   return {answer:{text:lines.join("\n\n"),source:used.map(p=>p.title+" · p. "+p.page).join(" / ")||null,visual:null,...webReferences(raw.annotations?.flatMap(a=>a.url_citation?[a.url_citation]:[])??[])},evidence:used.map(p=>p.id)};
 }
 export async function testDrawing(image:string){
-  const text=(await complete("Transcribe only the handwritten question or expression, preserving language and symbols. Return ? for illegible handwriting.",[{type:"image_url",image_url:{url:"data:image/png;base64,"+image}}])).content.slice(0,500);
+  const text=(await complete(drawingInstructions,[{type:"image_url",image_url:{url:"data:image/png;base64,"+image}}])).content.slice(0,500);
   if(text==="?")throw Error("Illegible drawing.");
   return text;
 }

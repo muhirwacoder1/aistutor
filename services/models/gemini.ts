@@ -1,6 +1,6 @@
 import {z} from "zod";
 import type {TurnInput,TurnOutput} from "../../packages/protocol/index.ts";
-import {studyInstructions,webReferences} from "./study.ts";
+import {studyInstructions,graphInstructions,webReferences} from "./study.ts";
 
 type Page={title:string;page:number;excerpt:string};
 const candidate=z.object({
@@ -17,7 +17,7 @@ export async function geminiAnswer(input:TurnInput,pages:Page[]):Promise<TurnOut
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},signal:AbortSignal.timeout(45000),
     body:JSON.stringify({
-      systemInstruction:{parts:[{text:studyInstructions+" Answer in the requested language. Return JSON with hint (the answer) and quote (a short exact passage from a supplied page if used, otherwise an empty string)."}]},
+      systemInstruction:{parts:[{text:studyInstructions+graphInstructions+" Answer in the requested language. Return JSON with hint (the answer) and quote (a short exact passage from a supplied page if used, otherwise an empty string)."}]},
       contents:[{role:"user",parts:[{text:JSON.stringify({language:{en:"English",rw:"Kinyarwanda",both:"English and Kinyarwanda"}[input.language],question:input.text,pages:pages.map(({title,page,excerpt})=>({title,page,excerpt}))})}]}],
       tools:[{google_search:{}}],generationConfig:{maxOutputTokens:2048},
     }),

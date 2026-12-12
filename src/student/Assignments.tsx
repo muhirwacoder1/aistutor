@@ -3,9 +3,14 @@ import {useState,type FormEvent} from "react";
 import {grade,course,type Workspace} from "../model";
 export function Assignments({w}:{w:Workspace}){
   const [sending,setSending]=useState(""),[err,setErr]=useState("");
+  const [choices,setChoices]=useState<Record<string,number>>({});
   if(!w.assignments?.length)return null;
   async function submit(id:string,n:number){setSending(id);setErr("");try{await w.submit?.(id,n);}catch{setErr("Could not submit. Please try again.");}finally{setSending("");}}
-  return <section className="assigned"><h2>From your teacher</h2>{w.assignments.map(a=><div className="quiz-card" key={a.id}><strong>{a.title}</strong><p>{a.question}</p>{a.result===undefined?<div className="choices">{a.choices.map((c,i)=><button key={i} disabled={!!sending} onClick={()=>void submit(a.id,i)}>{c}</button>)}</div>:<p role="status">{a.result?"Correct · submitted":"Submitted · review this topic with your teacher"}</p>}</div>)}{err&&<p role="alert">{err}</p>}</section>;
+  return <section className="assigned"><h2>From your teacher</h2>{w.assignments.map(a=><article className="quiz-card" key={a.id}>
+    <strong>{a.title}</strong><p>{a.question}</p>
+    {a.result===undefined?<><fieldset className="answer-options"><legend>Choose one answer</legend>{a.choices.map((choice,i)=><label key={i} data-state={choices[a.id]===i?"selected":"plain"}><input type="radio" name={"assignment-"+a.id} checked={choices[a.id]===i} disabled={!!sending} onChange={()=>setChoices(old=>({...old,[a.id]:i}))}/>{choice}</label>)}</fieldset>
+      <button className="ink-button" disabled={!!sending||choices[a.id]===undefined||!w.submit} onClick={()=>void submit(a.id,choices[a.id])}>{sending===a.id?"Submitting…":"Submit answer"}</button></>:<p role="status">{a.result?"Correct · submitted":"Submitted · review this topic with your teacher"}</p>}
+    </article>)}{err&&<p role="alert">{err}</p>}</section>;
 }
 export function TeacherQuizzes({w}:{w:Workspace}){
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[info,setInfo]=useState("");

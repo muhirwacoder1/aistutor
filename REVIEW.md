@@ -6,10 +6,10 @@ The tutor uses the original mascot’s neutral face. Its gaze changes while a re
 
 ## Try the review
 
-1. In the connected preview or signed-in student workspace, select Start talking, allow the microphone, and ask about fractions. A pause or Stop listening submits the recording to GPT Audio Mini. Type in Chat if the browser lacks voice support.
-2. Switch from Talk to Chat using the bottom island. Compare 1/2 and 2/4, then change the interactive fraction model. Ask about osmosis to open the water-movement exercise.
-3. In Canvas, draw with a mouse, touch, or pen. Pan, zoom, undo and redo. Choose Read my drawing. In a connected student workspace the tutor transcribes the image. Check the text and send it to Chat. The sample review accepts a typed transcription.
-4. Go to Quizzes and select a practice topic. To test assignments, open Teacher preview in settings, create an exercise, switch to Student preview, and submit it. Switch back to the teacher desk to see the score. Sample data lasts for the open session.
+1. In the connected preview or signed-in student workspace, open Talk, check the greeting, allow the microphone, and ask about fractions. A pause or Send now submits the recording to GPT Audio Mini. Ask a follow-up hands-free, interrupt a reply and end the conversation. Check that the microphone turns off. Type in Chat if the browser lacks voice support.
+2. Switch from Talk to Chat using the study navigation. Compare 1/2 and 2/4, then change the interactive fraction model. Ask about osmosis to open the water-movement exercise.
+3. Open Canvas to type on a ruled notebook page or switch to Freehand to draw. Read a sketch on demand or enable reading after a pause. Correct the interpretation and ask the tutor on the page. Signed-in students keep their notebook pages, ink, replies, and practice progress on this device. The unsigned sample saves in the current browser tab. The sample handles simple unlabelled line sketches and uses local character recognition. The connected reader interprets handwriting and labelled graphs.
+4. Open Quizzes and pick a practice set. Select an answer, check it, then review the explanation. Save and exit to resume in this tab. Results let you retry missed questions. To test assignments, open Teacher preview in settings, create an exercise, switch to Student preview, and submit it. Switch back to the teacher desk to see the score. Sample data lasts for the open session.
 5. Use the moon button to show the clock. Wake tutor returns to the workspace.
 
 ## Connect a separate staging workspace
@@ -31,4 +31,4 @@ The trial ranks up to 12 recent published pages plus 6 in-scope keyword matches,
 
 Run `npm run preview:openrouter` and enter the OpenRouter test key at the hidden prompt. This runs the review on 127.0.0.1:4281 with server-side calls for lesson answers, Canvas transcription, file answers and HeyGen speech. The test key lives in the server process. The static hosted sample has no server credentials.
 
-Talk sends a mono WAV recording to `openai/gpt-audio-mini` on the funded OpenRouter account. The model hears the completed turn and streams its own spoken reply and captions. Stop speaking cancels playback. Chat dictation and Read answer aloud use their existing paths.
+Talk sends a mono WAV recording to `openai/gpt-audio-mini` on the funded OpenRouter account. The model hears the completed turn and streams its own spoken reply and captions. Interrupt cancels playback and resumes listening. Chat dictation and Read answer aloud use their existing paths.

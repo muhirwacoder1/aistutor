@@ -62,5 +62,5 @@ function ClassicRoom({ workspace:w, account, changeRole,startView }:{startView?:
 export function Room(props:{workspace:Workspace;account?:ReactNode;changeRole?:(role:"student"|"teacher")=>void}){
   const [lessons,setLessons]=useState(false);
   if(props.workspace.role!=="student")return <ClassicRoom {...props}/>;
-  return <>{lessons&&<><button className="legacy-back" onClick={()=>setLessons(false)}>Return to tutor</button><ClassicRoom {...props} startView="shelf"/></>}<div hidden={lessons}><Student workspace={props.workspace} account={props.account} teacher={props.changeRole?()=>props.changeRole!("teacher"):undefined} shelf={()=>setLessons(true)}/></div></>;
+  return <>{lessons&&<><button className="legacy-back" onClick={()=>setLessons(false)}>Return to tutor</button><ClassicRoom {...props} startView="shelf"/></>}<div hidden={lessons}><Student shown={!lessons} workspace={props.workspace} account={props.account} teacher={props.changeRole?()=>props.changeRole!("teacher"):undefined} shelf={()=>setLessons(true)}/></div></>;
 }

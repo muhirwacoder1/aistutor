@@ -14,7 +14,7 @@ VITE_TR_GRADE and VITE_TR_COURSE optionally set the active grade and course, wit
 
 ## Talk through OpenRouter
 
-Talk uses `openai/gpt-audio-mini` for audio input and streamed speech output. A pause or **Stop listening** sends the turn. The server includes the student's language, recent conversation and published lesson excerpts. The browser schedules the returned PCM packets as they arrive. OpenRouter bills this paid model per use.
+Talk uses `openai/gpt-audio-mini` for audio input and streamed speech output. Opening **Talk** plays a greeting using an available local voice and starts listening. Choose **Skip greeting** to speak immediately. A pause or **Send now** sends each question. Talk listens again after playback. Speak over a reply on devices with echo cancellation or choose **Interrupt**. **End conversation** releases the microphone, as does leaving Talk or a minute of inactivity while listening. The server includes the student's language, recent conversation and published lesson excerpts. The browser schedules the returned PCM packets as they arrive. OpenRouter bills this paid model per use.
 
 For the local preview, run `npm ci`, `npm run build` and `npm run preview:openrouter`. Enter the OpenRouter key at the hidden prompt, then open the printed URL. For signed-in Talk, set `OPENROUTER_API_KEY` on the matching Convex deployment and deploy the included Convex HTTP action and frontend. The frontend obtains a Clerk token before calling the deployment's `/talk` route. The chat provider setting is independent.
 

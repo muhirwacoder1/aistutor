@@ -66,4 +66,9 @@ it("continues from knowledge when the provider rejects search with streamed audi
   expect(calls[1].messages[0].content).toContain("Web search is unavailable");
   expect(calls[1].model).toBe("openai/gpt-audio-mini");
   expect(calls[1].tools).toBeUndefined();
+  expect(calls[1].audio.voice).toBe("coral");
+  await voiceTurn({voice:"sage",language:"en",history:[],grade:"P4",course:"Mathematics",audio:"UklGRg=="},[],new AbortController().signal);
+  expect(calls).toHaveLength(3);
+  expect(calls[2].audio.voice).toBe("sage");
+  expect(calls[2].tools).toBeUndefined();
 });

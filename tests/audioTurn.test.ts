@@ -23,3 +23,8 @@ it("surfaces a failed or incomplete reply",async()=>{
   await expect(playVoiceResponse(sse(chunk({data:"AAA="})),vi.fn(),vi.fn())).rejects.toThrow("finish");
   await expect(playVoiceResponse(Response.json({error:"Balance required"},{status:402}),vi.fn(),vi.fn())).rejects.toThrow("Balance required");
 });
+
+it("finishes playback on the provider's terminal event without waiting for an extra round trip",async()=>{
+  const terminal='data: '+JSON.stringify({choices:[{finish_reason:"stop",delta:{}}]})+'\n\n';
+  expect(await playVoiceResponse(sse(chunk({data:"AAA=",transcript:"Hello."})+terminal),vi.fn(),vi.fn())).toBe("Hello.");
+});

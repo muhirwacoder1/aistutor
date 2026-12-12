@@ -1,44 +1,420 @@
-import {Assignments} from "./Assignments";
-import type {Workspace} from "../model";
-import {useState} from "react";
-import {X, ArrowLeft, ArrowRight, RotateCcw} from "lucide-react";
-const sets={
-  Fractions:[
-    ["Which fraction equals one half?","2/4","1/4","3/4","Two of four equal pieces cover the same amount as one of two."],
-    ["A mango is cut into eight equal slices. You eat two. What fraction did you eat?","2/8","8/2","2/6","The bottom number counts all eight slices. The top counts the two you ate."],
-    ["Which fraction is largest?","3/4","1/4","2/4","When the pieces are the same size, three pieces cover more than two or one."]
-  ],
-  Osmosis:[
-    ["What moves across a membrane during osmosis?","Water","Sand","The whole cell","Water moves across a membrane that lets some substances pass."],
-    ["Which side draws more water if only water can cross?","The side with more dissolved salt","The side with less dissolved salt","Neither side ever does","Water tends to move toward the side with more dissolved particles."],
-    ["What happens to a raisin soaking in plain water?","It swells","It immediately freezes","It becomes hollow","Water moves into the raisin, so it swells."]
-  ]
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChartSpline,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Droplets,
+  Layers3,
+  Lightbulb,
+  PieChart,
+  RotateCcw,
+  Shapes,
+  Star,
+  Target,
+} from "lucide-react";
+import { practiceSets, type SetId } from "./practice";
+import { studyKey, useStudyState } from "./studyStorage";
+import { Assignments } from "./Assignments";
+import { Graph } from "./Graph";
+import { findGraph } from "./graphs";
+import type { Workspace } from "../model";
+
+const icons = {
+  fractions: PieChart,
+  graphs: ChartSpline,
+  geometry: Shapes,
+  osmosis: Droplets,
 };
-type Topic=keyof typeof sets;
-export function Quiz({workspace}:{workspace:Workspace}){
-  const [topic,setTopic]=useState<Topic>("Fractions"),[index,setIndex]=useState(0),[answers,setAnswers]=useState<number[]>([]),[attempt,setAttempt]=useState(0);
-  const [done,setDone]=useState(false);const items=sets[topic],q=items[index],choice=answers[index];
-  function reset(t:Topic){setTopic(t);setAnswers([]);setIndex(0);setDone(false);setAttempt(n=>n+1);}
-  const correct=(i:number)=>(i+attempt+1)%3;
-  const [paused,setPaused]=useState(false);
-  return <section className="quiz-page practice-studio">
-    <header className="practice-header"><h1>Quizzes</h1><label>Practice topic <select value={topic} onChange={e=>{reset(e.target.value as Topic);setPaused(false);}}>{Object.keys(sets).map(t=><option key={t}>{t}</option>)}</select></label></header>
-    <Assignments w={workspace}/>
-    <div className="practice-stack"><div className="practice-sheet">
-      {paused?<><span className="practice-kicker">Practice paused</span><h2>{topic}</h2><p>Question {index+1} of {items.length}</p><footer><button className="next-step" onClick={()=>setPaused(false)}>Resume practice <ArrowRight size={16}/></button></footer></>:
-       done?<><span className="practice-kicker">{topic} · Results</span><h2>{answers.filter((n,i)=>n===correct(i)).length} of {items.length} correct</h2><p>You’ve finished this practice set.</p><footer><button className="next-step" onClick={()=>reset(topic)}><RotateCcw size={16}/>Practise again</button></footer></>:<>
-        <div className="practice-tools"><div className="practice-progress" role="progressbar" aria-label="Question progress" aria-valuemin={1} aria-valuemax={items.length} aria-valuenow={index+1}>{items.map((_,i)=><span key={i} data-step={i<index?"complete":i===index?"current":"future"}/>)}</div><button className="pause-practice" aria-label="Pause practice" onClick={()=>setPaused(true)}><X size={15}/></button></div>
-        <span className="practice-kicker">Question {String(index+1).padStart(2,"0")} <span>/ {String(items.length).padStart(2,"0")}</span></span>
-        <h2>{q[0]}</h2>
-        <fieldset className="practice-options"><legend>Select one answer</legend>
-          {[0,1,2].map(i=><label key={i} className={choice===undefined?"":i===correct(index)?"correct":i===choice?"incorrect":""}>
-            <input type="radio" name={'practice-'+topic+'-'+index} checked={choice===i} disabled={choice!==undefined} onChange={()=>setAnswers(old=>{const next=[...old];next[index]=i;return next;})}/>
-            <span>{q[1+(i-correct(index)+3)%3]}</span></label>)}
-        </fieldset>
-        {choice!==undefined&&<p className="practice-feedback" role="status"><strong>{choice===correct(index)?"Correct. ":"Try this idea. "}</strong>{q[4]}</p>}
-        <footer><button className="prev-step" disabled={!index} onClick={()=>setIndex(index-1)}><ArrowLeft size={15}/>Back</button>
-        <button className="next-step" disabled={choice===undefined} onClick={()=>index===items.length-1?setDone(true):setIndex(index+1)}>{index===items.length-1?"See result":"Next"}<ArrowRight size={16}/></button></footer>
-      </>}
-    </div></div>
-  </section>;
+type Attempt = {
+  order: number[];
+  at: number;
+  answers: (number | null)[];
+  choice: number | null;
+  finished: boolean;
+  review: boolean;
+};
+type Progress = {
+  attempts: Partial<Record<SetId, Attempt>>;
+  best: Partial<Record<SetId, number>>;
+  open: SetId | null;
+};
+function start(order: number[], review = false): Attempt {
+  return {
+    order,
+    at: 0,
+    answers: order.map(() => null),
+    choice: null,
+    finished: false,
+    review,
+  };
+}
+
+export function Quiz({ workspace: w }: { workspace: Workspace }) {
+  const [progress, setProgress, saved] = useStudyState<Progress>(
+    studyKey(w, "practice"),
+    () => ({ attempts: {}, best: {}, open: null }),
+    !w.sample,
+  );
+  const [hint, setHint] = useState(false),
+    [filter, setFilter] = useState("All subjects");
+  const set = practiceSets.find((s) => s.id === progress.open),
+    attempt = set && progress.attempts[set.id];
+  const questionTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const heading = questionTitle.current;
+    if (heading && heading.getBoundingClientRect().height) {
+      heading.focus({ preventScroll: true });
+      if (heading.getBoundingClientRect().top < 0)
+        heading.scrollIntoView({ block: "start" });
+    }
+  }, [set?.id, attempt?.at, attempt?.finished]);
+  function open(id: SetId) {
+    const topic = practiceSets.find((s) => s.id === id)!;
+    setHint(false);
+    setProgress((p) => ({
+      ...p,
+      open: id,
+      attempts: {
+        ...p.attempts,
+        [id]: p.attempts[id] ?? start(topic.questions.map((_, i) => i)),
+      },
+    }));
+  }
+  function patch(next: Partial<Attempt>) {
+    if (!set || !attempt) return;
+    setProgress((p) => ({
+      ...p,
+      attempts: {
+        ...p.attempts,
+        [set.id]: { ...p.attempts[set.id]!, ...next },
+      },
+    }));
+  }
+  function leave() {
+    setHint(false);
+    setProgress((p) => ({ ...p, open: null }));
+  }
+  const completed = Object.keys(progress.best).length;
+  if (!set || !attempt)
+    return (
+      <main className="desk-view quiz-lobby">
+        <div className="view-heading">
+          <div>
+            <div className="breadcrumb">
+              Study workspace <ChevronRight size={13} /> Quizzes
+            </div>
+            <h1>Practice studio</h1>
+            <p>
+              Pick a short set, check your thinking, and revisit what you miss.
+            </p>
+          </div>
+        </div>
+        <div className="quiz-banner">
+          <div className="quiz-banner-icon">
+            <Target size={31} />
+          </div>
+          <div>
+            <h2>Your practice progress</h2>
+            <p>
+              {completed} of {practiceSets.length} sets completed
+            </p>
+          </div>
+          <div className="quiz-milestones" aria-hidden="true">
+            {practiceSets.map((s) => (
+              <span
+                key={s.id}
+                className={progress.best[s.id] !== undefined ? "filled" : ""}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="lobby-heading">
+          <h2>Practice sets</h2>
+          <label>
+            <span className="sr-only">Filter practice sets</span>
+            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+              {["All subjects", "Mathematics", "Science"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="set-grid">
+          {practiceSets
+            .filter((s) => filter === "All subjects" || s.subject === filter)
+            .map((s) => {
+              const Icon = icons[s.id],
+                previous = progress.attempts[s.id],
+                best = progress.best[s.id];
+              return (
+                <button
+                  key={s.id}
+                  className={"set-card surface " + s.id}
+                  onClick={() => open(s.id)}
+                >
+                  <div className="set-art">
+                    <Icon size={42} strokeWidth={1.4} />
+                    <span className="set-subject">{s.subject}</span>
+                  </div>
+                  <div className="set-copy">
+                    <h3>{s.name}</h3>
+                    <p>{s.summary}</p>
+                    <small>
+                      <Layers3 size={14} />
+                      {s.questions.length} questions{" "}
+                      {best !== undefined && (
+                        <span>
+                          · Best {best}/{s.questions.length}
+                        </span>
+                      )}
+                    </small>
+                    <span className="set-action">
+                      {previous?.finished
+                        ? "View results"
+                        : previous
+                          ? "Resume set"
+                          : "Start set"}
+                      <ArrowRight size={16} />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+        </div>
+        <Assignments w={w} />
+        {!saved && (
+          <p role="status">
+            Practice progress is available until this page closes.
+          </p>
+        )}
+      </main>
+    );
+  const { order, at, answers, choice } = attempt,
+    idx = order[at],
+    q = set.questions[idx],
+    checked = answers[at] !== null;
+  const correct = answers.filter(
+    (a, i) => a === set.questions[order[i]].correct,
+  ).length;
+  const missed = order.filter(
+    (n, i) => answers[i] !== set.questions[n].correct,
+  );
+  const graph = q.graph && findGraph(q.graph);
+  function advance() {
+    if (!set || !attempt) return;
+    setHint(false);
+    if (at + 1 < order.length) {
+      patch({ at: at + 1, choice: answers[at + 1] });
+      return;
+    }
+    setProgress((p) => ({
+      ...p,
+      attempts: { ...p.attempts, [set.id]: { ...attempt, finished: true } },
+      best: attempt.review
+        ? p.best
+        : { ...p.best, [set.id]: Math.max(p.best[set.id] ?? 0, correct) },
+    }));
+  }
+  return (
+    <main className="desk-view quiz-session">
+      <button className="back-link" onClick={leave}>
+        <ArrowLeft size={16} />
+        Practice studio
+      </button>
+      <div className="quiz-focus surface">
+        {attempt.finished ? (
+          <>
+            <span className="result-mark">
+              <Star size={28} />
+            </span>
+            <div className="kind-label">
+              {set.name} · {attempt.review ? "Review" : "Practice"} results
+            </div>
+            <h1 tabIndex={-1} ref={questionTitle}>
+              {correct} of {order.length} correct
+            </h1>
+            <p>
+              {missed.length
+                ? "Review the explanations and give the missed questions another try."
+                : "You answered every question correctly."}
+            </p>
+            <div className="result-actions">
+              {missed.length > 0 && (
+                <button
+                  className="ink-button"
+                  onClick={() => {
+                    setHint(false);
+                    patch(start(missed, true));
+                  }}
+                >
+                  <Target size={16} />
+                  Retry missed questions
+                </button>
+              )}
+              <button
+                className="light-button"
+                onClick={() => {
+                  setHint(false);
+                  patch(start(set.questions.map((_, i) => i)));
+                }}
+              >
+                <RotateCcw size={15} />
+                Practise full set
+              </button>
+            </div>
+            <div className="review-list">
+              {order.map((n, i) => {
+                const row = set.questions[n],
+                  right = answers[i] === row.correct;
+                return (
+                  <details key={n}>
+                    <summary>
+                      <span className={right ? "right-tag" : "wrong-tag"}>
+                        {right ? "Correct" : "Review"}
+                      </span>
+                      {row.prompt}
+                    </summary>
+                    <p>Your answer: {row.options[answers[i]!]}</p>
+                    {!right && (
+                      <p>Correct answer: {row.options[row.correct]}</p>
+                    )}
+                    <p>{row.why}</p>
+                  </details>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="session-top">
+              <span className="kind-label">
+                {set.name}
+                {attempt.review ? " · Review" : ""}
+              </span>
+              <button className="light-button" onClick={leave}>
+                Save & exit
+              </button>
+            </div>
+            <div
+              className="question-progress"
+              role="progressbar"
+              aria-label="Questions checked"
+              aria-valuemin={0}
+              aria-valuemax={order.length}
+              aria-valuenow={answers.filter((a) => a !== null).length}
+            >
+              {order.map((n, i) => (
+                <i
+                  key={n}
+                  data-state={
+                    answers[i] !== null
+                      ? "done"
+                      : i === at
+                        ? "current"
+                        : "future"
+                  }
+                />
+              ))}
+            </div>
+            <small className="question-number">
+              Question {at + 1} of {order.length}
+            </small>
+            <h1 tabIndex={-1} ref={questionTitle}>
+              {q.prompt}
+            </h1>
+            {graph && <Graph graph={graph} />}
+            <fieldset className="answer-options">
+              <legend>Choose one answer</legend>
+              {q.options.map((answer, i) => (
+                <label
+                  key={answer}
+                  data-state={
+                    checked && i === q.correct
+                      ? "right"
+                      : checked && i === answers[at]
+                        ? "wrong"
+                        : choice === i
+                          ? "selected"
+                          : "plain"
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="practice-answer"
+                    checked={(checked ? answers[at] : choice) === i}
+                    disabled={checked}
+                    onChange={() => patch({ choice: i })}
+                  />
+                  <span>{answer}</span>
+                  {checked && i === q.correct && <Check size={16} />}
+                </label>
+              ))}
+            </fieldset>
+            {!checked && (
+              <button
+                className="hint-toggle"
+                onClick={() => setHint(!hint)}
+                aria-expanded={hint}
+              >
+                <Lightbulb size={15} />
+                {hint ? "Hide hint" : "Show a hint"}
+              </button>
+            )}
+            {hint && !checked && <p className="quiz-hint">{q.hint}</p>}
+            {checked && (
+              <div
+                role="status"
+                className={
+                  "quiz-feedback " +
+                  (answers[at] === q.correct ? "positive" : "revisit")
+                }
+              >
+                <strong>
+                  {answers[at] === q.correct
+                    ? "That’s right."
+                    : "Let’s look at this one."}
+                </strong>
+                <p>{q.why}</p>
+              </div>
+            )}
+            <footer className="question-footer">
+              <button
+                className="back-link"
+                disabled={at === 0}
+                onClick={() => {
+                  setHint(false);
+                  patch({ at: at - 1, choice: answers[at - 1] });
+                }}
+              >
+                <ArrowLeft size={15} />
+                Back
+              </button>
+              {checked ? (
+                <button className="ink-button" onClick={advance}>
+                  {at + 1 === order.length ? "See results" : "Next question"}
+                  <ArrowRight size={15} />
+                </button>
+              ) : (
+                <button
+                  className="ink-button"
+                  disabled={choice === null}
+                  onClick={() =>
+                    patch({
+                      answers: answers.map((v, i) => (i === at ? choice : v)),
+                    })
+                  }
+                >
+                  Check answer
+                  <CircleCheck size={15} />
+                </button>
+              )}
+            </footer>
+          </>
+        )}
+      </div>
+    </main>
+  );
 }

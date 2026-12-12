@@ -24,7 +24,7 @@ const transcribe=makeFunctionReference<"action",{image:string},string>("school:r
 const add = makeFunctionReference<"mutation",Batch&{grade:string;course:string;importKey:string},{count:number}>("school:addPages");
 const publish = makeFunctionReference<"mutation",{id:string;nextStatus:"pending"|"published"},ReviewItem>("school:publish");
 
-function Workspace({role,school,openRouterTest}:{role:Role;school:string;openRouterTest?:boolean}){
+function Workspace({role,school,openRouterTest,learnerId}:{role:Role;school:string;learnerId:string;openRouterTest?:boolean}){
   const {getToken,sessionClaims}=useAuth();
   const [cursor,setCursor]=useState<string|null>(null);
   const [previous,setPrevious]=useState<ReviewItem[]>([]);
@@ -39,7 +39,7 @@ function Workspace({role,school,openRouterTest}:{role:Role;school:string;openRou
   const {user}=useUser(),read=useAction(transcribe),tts=useAction(ttsRef);
   const fileTutor=useAction(fileRef),askTutor=useAction(ask),addPages=useMutation(add),publishPage=useMutation(publish);
   const rows=[...new Map([...previous,...page?.items??[]].map(r=>[r.id,r])).values()];
-  return <Room account={<UserButton/>} workspace={{role,school,setSchoolMember:role==="admin"?(subject,role)=>setMember({subject,role}):undefined,askAudio:async(input,signal)=>{
+  return <Room account={<UserButton/>} workspace={{role,school,learnerId,setSchoolMember:role==="admin"?(subject,role)=>setMember({subject,role}):undefined,askAudio:async(input,signal)=>{
     const token=await getToken(sessionClaims?.aud==='convex'?{}:{template:'convex'});
     if(!token)throw Error('Sign in again to use Talk.');
     const cloud=new URL(window.TR_CONFIG?.convexUrl || import.meta.env.VITE_CONVEX_URL);
@@ -60,7 +60,7 @@ function Entry(){
   if (!isLoaded || (isSignedIn && (isLoading || (isAuthenticated && person===undefined)))) return <div className="gate" role="status"><Brand/><p>Opening your workspace…</p></div>;
   if(!isSignedIn)return <Sample account={<SignInButton mode="modal"><button className="rail-sign">Sign in</button></SignInButton>}/>;
   if(!isAuthenticated || !person)return <div className="gate"><Brand/><h1>{isAuthenticated?"Membership pending":"Connection unavailable"}</h1><p>{isAuthenticated?"Your school administrator can assign your account to a workspace.":"Your Clerk session could not connect to Convex. Check the Convex integration and sign in again."}</p>{isAuthenticated && <p>Share your account ID with your school administrator: <code>{userId}</code></p>}<UserButton/></div>;
-  return <Workspace key={JSON.stringify([userId,person.role,person.school])} {...person}/>;
+  return <Workspace key={JSON.stringify([userId,person.role,person.school])} learnerId={userId!} {...person}/>;
 }
 export default function Cloud({url,publishableKey}:{url:string;publishableKey:string}){
   const [client]=useState(()=>new ConvexReactClient(url));

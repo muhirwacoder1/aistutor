@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { examples } from "../packages/protocol/sample";
 import { curriculumAnswer } from "../services/models/curriculum";
 import {browserTranscribe} from "./student/transcribe";
+import {graphLesson} from "./student/graphLesson";
 import { Room } from "./Room";
 import type { Language, TurnOutput, ReviewItem, Role, Exercise, Mark } from "./model";
 
@@ -30,7 +31,7 @@ export function Sample({ account }: { account?:ReactNode }) {
     submit:async(id,choice)=>{const row=assigned.find(r=>r.id===id);if(!row)throw Error("Exercise missing");if(row.result!==undefined)return row.result;
       const correct=choice===row.correct;setAssigned(old=>old.map(r=>r.id===id?{...r,result:correct}:r));setMarks(old=>[{student:"preview",name:"Preview learner",course:"Mathematics",topic:row.title,correct},...old]);return correct;},
     school:live?"OpenRouter test workspace":"Sample workspace", rows,
-    ask: (text,language) => live?askLive(text,language):curriculumAnswer({text,language},rows.filter(r=>r.status==="published")),
+    ask: async (text,language) => live?askLive(text,language):graphLesson(text,language)??curriculumAnswer({text,language},rows.filter(r=>r.status==="published")),
     review:async row=>setRows(old=>old.map(r=>r.id===row.id?{...r,status:r.status==="pending"?"published":"pending"}:r)),
     add:async batch=>{const key=JSON.stringify(batch);const pages=batch.pages.map(p=>({id:key+p.page,title:batch.title,excerpt:p.text,page:p.page,status:"pending" as const,language:batch.language}));const added=pages.filter(p=>!rows.some(r=>r.id===p.id));setRows(old=>[...added,...old]);return added.length;},
   }}/>;

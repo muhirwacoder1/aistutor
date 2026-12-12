@@ -13,7 +13,7 @@ export type Workspace = {
   askAudio?:import('./student/audioTurn').AskAudio;
   transcribe?:(audio:string,language:Language,progress?:(message:string)=>void)=>Promise<string>;
   synthesize?:(text:string)=>Promise<ArrayBuffer>;
-  firstName?:string; readDrawing?:(image:string)=>Promise<string>; sample: boolean; school: string; role: Role; rows: ReviewItem[];
+  learnerId?:string; firstName?:string; readDrawing?:(image:string)=>Promise<string>; sample: boolean; school: string; role: Role; rows: ReviewItem[];
   askFile?:(question:string,language:Language,passage:{name:string;page:number;text:string})=>Promise<TurnOutput>;
   ask: (text: string, language: Language) => Promise<TurnOutput>;
   review: (row: ReviewItem) => Promise<void>;
