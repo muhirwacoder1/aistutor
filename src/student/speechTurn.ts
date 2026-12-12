@@ -1,3 +1,4 @@
+import { createGate } from "./talkEngine";
 import { wavBuffer } from "./recordVoice";
 export const FRAME_MS = 20;
 const PRE_ROLL = 16;
@@ -11,6 +12,7 @@ export type Detection = {
 };
 
 export class SpeechTurn {
+  private engine = createGate();
   private preRoll: Int16Array[] = [];
   private frames: Int16Array[] = [];
   private onset = 0;
@@ -23,6 +25,7 @@ export class SpeechTurn {
   }
 
   reset() {
+    this.engine?.gate.reset();
     this.preRoll = [];
     this.frames = [];
     this.onset = 0;
@@ -38,7 +41,31 @@ export class SpeechTurn {
     return frames.length ? frames : undefined;
   }
 
+  private buffer(
+    frame: Int16Array,
+    started: boolean,
+    volume: number,
+  ): Detection {
+    this.preRoll.push(frame);
+    if (this.preRoll.length > PRE_ROLL) this.preRoll.shift();
+    if (!started) return { volume };
+    this.frames = this.preRoll;
+    this.preRoll = [];
+    return { started, volume };
+  }
+
   push(frame: Int16Array, replyPending: boolean): Detection {
+    if (this.engine && frame.length === 320) {
+      const { gate, samples } = this.engine;
+      samples.set(frame);
+      const state = gate.detect(Number(replyPending), this.frames.length);
+      const volume = gate.volume();
+      if (state < 2) return this.buffer(frame, state === 1, volume);
+      this.frames.push(frame);
+      this.quiet = gate.quiet();
+      return state === 3 ? { audio: this.finish(), volume } : { volume };
+    }
+    // Fallback for browsers without WebAssembly.
     let energy = 0;
     for (const value of frame) energy += value * value;
     const rms = Math.sqrt(energy / frame.length) / 32768;
@@ -52,14 +79,9 @@ export class SpeechTurn {
     const voiced = rms >= (this.speaking ? gate * 0.66 : gate);
     if (!this.speaking) {
       if (!voiced) this.floor += 0.035 * (Math.min(rms, 0.025) - this.floor);
-      this.preRoll.push(frame);
-      if (this.preRoll.length > PRE_ROLL) this.preRoll.shift();
       // Allow short dips between syllables, but reject isolated impacts.
       this.onset = voiced ? this.onset + 1 : Math.max(0, this.onset - 2);
-      if (this.onset < (replyPending ? 11 : 5)) return { volume };
-      this.frames = this.preRoll;
-      this.preRoll = [];
-      return { started: true, volume };
+      return this.buffer(frame, this.onset >= (replyPending ? 11 : 5), volume);
     }
     this.frames.push(frame);
     this.quiet = voiced ? 0 : this.quiet + 1;

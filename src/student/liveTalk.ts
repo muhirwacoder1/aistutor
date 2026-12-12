@@ -1,3 +1,4 @@
+import { talkModule } from "./talkEngine";
 import { wavBuffer } from "./recordVoice";
 import { playVoiceResponse } from "./audioTurn";
 import { encodeTurn, SpeechTurn } from "./speechTurn";
@@ -194,6 +195,7 @@ export class LiveTalk implements TalkControls {
         const worklet = new AudioWorkletNode(audio, "tr-talk-capture", {
           channelCount: 1,
           channelCountMode: "explicit",
+          processorOptions: { module: talkModule() },
         });
         worklet.port.onmessage = ({ data }: { data: Int16Array }) =>
           this.frame(data);
@@ -211,8 +213,10 @@ export class LiveTalk implements TalkControls {
     // converter can consume Web Audio callbacks without a codec or model download.
     const { TalkFrames } = await import(/* @vite-ignore */ captureUrl);
     if (this.closed) return;
-    const frames = new TalkFrames(audio.sampleRate, (packet: Int16Array) =>
-      this.frame(packet),
+    const frames = new TalkFrames(
+      audio.sampleRate,
+      (packet: Int16Array) => this.frame(packet),
+      talkModule(),
     );
     const processor = audio.createScriptProcessor(1024, 1, 1);
     processor.onaudioprocess = (e) =>
