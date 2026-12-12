@@ -1,3 +1,4 @@
+import { TALK_PAUSE_MS } from "../../packages/protocol/talkTiming.ts";
 import { deviceVoices } from "./tutorVoices";
 import type { Language } from "../model";
 import type { TalkControls, TalkEvents, TalkPhase } from "./liveTalk";
@@ -30,6 +31,7 @@ export class BrowserTalk implements TalkControls {
   private draft = "";
   private question = "";
   private timer = 0;
+  private pauseTimer = 0;
   private languageTag: string;
   constructor(
     language: Language,
@@ -44,6 +46,7 @@ export class BrowserTalk implements TalkControls {
   }
   private reset() {
     this.revision++;
+    clearTimeout(this.pauseTimer);
     clearTimeout(this.timer);
     if (this.recognition) {
       const r = this.recognition;
@@ -90,31 +93,42 @@ export class BrowserTalk implements TalkControls {
     this.phase("opening");
     r.lang = this.languageTag;
     r.interimResults = true;
-    r.continuous = false;
+    r.continuous = true;
+    let previous = "";
     r.onstart = () => {
       if (revision === this.revision) {
         this.listening = true;
-        this.phase("ready");
+        if (!this.draft) this.phase("ready");
       }
     };
     r.onresult = (e) => {
       if (revision !== this.revision) return;
       const parts = Array.from(e.results);
-      this.draft = parts
-        .map((p) => p[0].transcript)
+      this.draft = [previous, ...parts.map((p) => p[0].transcript)]
         .join(" ")
         .trim();
       if (this.draft) {
         this.phase("hearing");
         this.events.caption(this.draft);
         this.events.level(0.5);
+        clearTimeout(this.pauseTimer);
+        this.pauseTimer = window.setTimeout(() => {
+          if (revision === this.revision) this.sendNow();
+        }, TALK_PAUSE_MS);
       }
-      if (this.draft && parts.every((p) => p.isFinal)) this.sendNow();
     };
     r.onend = () => {
       if (revision === this.revision) {
-        if (this.draft) this.sendNow();
-        else {
+        if (this.draft) {
+          // Some recognizers end at a sentence boundary even in continuous mode.
+          if (previous === this.draft) return;
+          previous = this.draft;
+          try {
+            r.start();
+          } catch {
+            /* The pause timer still submits the draft. */
+          }
+        } else {
           this.stop();
           this.events.error(
             "I didn’t hear a question. Start again when you’re ready.",
@@ -124,6 +138,7 @@ export class BrowserTalk implements TalkControls {
     };
     r.onerror = (e) => {
       if (revision !== this.revision) return;
+      if (e.error === "no-speech" && this.draft) return;
       this.stop();
       this.events.error(
         e.error === "not-allowed"

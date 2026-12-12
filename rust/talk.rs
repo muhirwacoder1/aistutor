@@ -79,7 +79,7 @@ pub fn volume() -> f64 {
 // One 20 ms packet. 0 = waiting, 1 = onset, 2 = active, 3 = end.
 // The caller owns pre-roll, the utterance and trimming of quiet frames.
 #[no_mangle]
-pub fn detect(reply: bool, recorded: u32) -> u32 {
+pub fn detect(reply: bool, recorded: u32, pause_frames: u32) -> u32 {
     let energy = PCM.with_borrow(|pcm| pcm[..320].iter().map(|&s| (s as f64).powi(2)).sum::<f64>());
     let rms = (energy / 320.).sqrt() / 32768.;
     GATE.with_borrow_mut(|g| {
@@ -108,8 +108,7 @@ pub fn detect(reply: bool, recorded: u32) -> u32 {
             g.quiet + 1
         };
         let count = recorded + 1;
-        let pause = if count > 225 { 31 } else { 23 };
-        if g.quiet >= pause || count >= 2150 {
+        if g.quiet >= pause_frames || count >= 2150 {
             3
         } else {
             2

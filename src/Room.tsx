@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUp, ArrowUpRight, BookMarked, BookOpen, BookOpenCheck,
 import BorderBeam from "./vendor/beam/BorderBeam";
 import { FractionBoard } from "./components/FractionBoard";
 import { Desk, PageCard } from "./Teacher";
-import { course, grade, type Workspace, type TurnOutput, type Language } from "./model";
+import { course, type Workspace, type TurnOutput, type Language } from "./model";
 type View = "room" | "shelf" | "desk" | "lab";
 const prompts = [
   { title: "Explain a fraction", prompt: "What does one half of a whole mean?", icon: PieChart, color: "apricot" },
@@ -21,7 +21,7 @@ function ClassicRoom({ workspace:w, account, changeRole,startView }:{startView?:
   const inFlight=useRef(false);
   const published=w.rows.filter(r=>r.status==="published");
   const row=published.find(r=>r.id===lesson);
-  const fractionTopic=grade==="P4"&&course.toLowerCase()==="mathematics";
+  const fractionTopic=course.toLowerCase()==="mathematics";
   const nav=(next:View)=>{setMobile(false);setView(next);setLesson("");window.scrollTo({top:0});};
   function switchRole(){changeRole?.(w.role==="student"?"teacher":"student");setMobile(false);}
   async function send(text:string){
@@ -48,7 +48,7 @@ function ClassicRoom({ workspace:w, account, changeRole,startView }:{startView?:
       <div className="kicker"><Shapes size={15}/>VISUAL PRACTICE</div><h1>Fraction <em>lab.</em></h1><p className="sub">Keep the first circle at one half. Change the second until both circles show the same amount.</p>
       <div className="lab-panel"><FractionBoard interactive/></div><button className="dark-btn" onClick={()=>{nav("room");setDraft("How can two different fractions show the same amount?");requestAnimationFrame(()=>input.current?.focus());}}>Ask about this diagram <ArrowRight size={16}/></button></>:<>
       <div className="kicker"><span className="active-dot"/>LEARNING WORKSPACE</div><h1>The study <em>room.</em></h1><p className="sub">Explore a lesson, try an idea, or ask your tutor a question.</p>
-      {!turns.length&&fractionTopic&&<section className="hero"><div className="hero-copy"><div className="hero-meta"><BookOpen size={15}/> {grade} MATHEMATICS</div><h2>A closer look<br/>at <em>fractions.</em></h2><button className="paper-btn" onClick={()=>nav("lab")}>Explore the diagram <ArrowUpRight size={16}/></button></div><FractionBoard/></section>}
+      {!turns.length&&fractionTopic&&<section className="hero"><div className="hero-copy"><div className="hero-meta"><BookOpen size={15}/> MATHEMATICS</div><h2>A closer look<br/>at <em>fractions.</em></h2><button className="paper-btn" onClick={()=>nav("lab")}>Explore the diagram <ArrowUpRight size={16}/></button></div><FractionBoard/></section>}
       {!turns.length&&fractionTopic&&<section><div className="section-head"><h3>Start with a question</h3></div><div className="suggestions">{prompts.map(({title,prompt,icon:Icon,color})=><button key={title} onClick={()=>{setDraft(prompt);input.current?.focus();}}><span className={"tile-icon "+color}><Icon size={20}/></span><strong>{title}</strong><ArrowUpRight className="tile-arrow" size={15}/></button>)}</div></section>}
       {turns.length>0&&<section className="chat"><div className="section-head"><h3>Your conversation</h3><button className="text-btn" onClick={()=>{setTurns([]);setError("");setDraft("");}} disabled={busy}><Plus size={14}/>New conversation</button></div>{turns.map(({q,a},i)=><article key={i}><div className="question"><MessageCircle size={16}/><strong>{q}</strong></div><div className="reply"><div className="tutor-mark"><BookOpen size={16}/></div><div><strong>TR Tutor</strong><p>{a.text}</p>{a.visual&&<div className="mini-bars" aria-label="One half and two fourths shown as equal shaded bars"><span/><span/></div>}{a.webSources?.map(link=><a className="cite" key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.title}</a>)}{a.source&&<span className="cite"><BookMarked size={13}/>{a.source}</span>}</div></div></article>)}<div ref={thread}/></section>}
       <section className="ask"><div className="section-head"><h3>Ask your tutor</h3><span><span className="active-dot"/>{course}</span></div>

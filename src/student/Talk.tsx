@@ -239,7 +239,7 @@ export function Talk({
     <section className="talk-page voice-room" data-state={phase}>
       <header className="voice-header">
         <span>
-          {grade} · {course}{" "}
+          All levels{" "}
           {sample
             ? "· Demo"
             : workspace.realtime && typeof RTCPeerConnection !== "undefined"
@@ -306,6 +306,13 @@ export function Talk({
               ? "Hi, " + workspace.firstName + ". What’s on your mind?"
               : labels[phase]}
         </h1>
+        {phase === "hearing" && !sample && (
+          <p className="talk-guidance">
+            {language === "rw"
+              ? "Fata umwanya wawe. Ndategereza amasegonda 4."
+              : "Take your time. I’ll wait 4 seconds after you pause."}
+          </p>
+        )}
         {showCaption && (
           <p
             ref={captionBox}

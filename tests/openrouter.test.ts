@@ -67,6 +67,10 @@ it("requests playable Audio Mini output without routing speech through search",a
   expect(calls.map(c=>c.audio.voice)).toEqual(["coral","sage"]);
   for(const call of calls){
     expect(call.messages[0].content).toContain("Web search is unavailable");
+    expect(call.messages[0].content).toContain("P1–P6");
+    expect(call.messages[0].content).toContain("S1–S6");
+    expect(call.messages[0].content).toContain("university");
+    expect(JSON.stringify(call.messages)).not.toContain("P4");
     expect(call.model).toBe("openai/gpt-audio-mini");
     expect(call.tools).toBeUndefined();
     expect(call.audio.format).toBe("pcm16");
@@ -92,7 +96,9 @@ it("negotiates continuous speech and interruption with a server-only key",async(
  vi.stubGlobal("fetch",async(_url:string,init:RequestInit)=>{
   const form=init.body as FormData;
   const session=JSON.parse(String(form.get("session")));
-  expect(session.audio.input.turn_detection.interrupt_response).toBe(true);
+  expect(session.audio.input.turn_detection).toMatchObject({type:"server_vad",silence_duration_ms:4000,interrupt_response:true});
+  expect(session.instructions).not.toContain("P4");
+  expect(session.instructions).toContain("university");
   expect(session.audio.output.voice).toBe("sage");
   expect(session.instructions).toContain("Equivalent fractions");
   expect(form.get("sdp")).toBe("v=0 offer");

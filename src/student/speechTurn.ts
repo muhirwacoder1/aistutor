@@ -1,3 +1,4 @@
+import { TALK_PAUSE_MS } from "../../packages/protocol/talkTiming.ts";
 import { createGate } from "./talkEngine";
 import { wavBuffer } from "./recordVoice";
 export const FRAME_MS = 20;
@@ -58,7 +59,11 @@ export class SpeechTurn {
     if (this.engine && frame.length === 320) {
       const { gate, samples } = this.engine;
       samples.set(frame);
-      const state = gate.detect(Number(replyPending), this.frames.length);
+      const state = gate.detect(
+        Number(replyPending),
+        this.frames.length,
+        TALK_PAUSE_MS / FRAME_MS,
+      );
       const volume = gate.volume();
       if (state < 2) return this.buffer(frame, state === 1, volume);
       this.frames.push(frame);
@@ -85,9 +90,10 @@ export class SpeechTurn {
     }
     this.frames.push(frame);
     this.quiet = voiced ? 0 : this.quiet + 1;
-    // Leave a little more thinking time within a long explanation.
-    const pause = this.frames.length * FRAME_MS > 4500 ? 620 : 460;
-    if (this.quiet * FRAME_MS >= pause || this.frames.length >= MAX_FRAMES) {
+    if (
+      this.quiet * FRAME_MS >= TALK_PAUSE_MS ||
+      this.frames.length >= MAX_FRAMES
+    ) {
       return { audio: this.finish(), volume };
     }
     return { volume };

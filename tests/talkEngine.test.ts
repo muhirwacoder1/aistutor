@@ -40,9 +40,9 @@ it("keeps independently resettable Rust detectors for each Talk session", () => 
   const a = createGate()!,
     b = createGate()!;
   a.samples.fill(3600);
-  for (let i = 0; i < 4; i++) expect(a.gate.detect(0, 0)).toBe(0);
-  expect(a.gate.detect(0, 0)).toBe(1);
-  expect(b.gate.detect(0, 0)).toBe(0);
+  for (let i = 0; i < 4; i++) expect(a.gate.detect(0, 0, 200)).toBe(0);
+  expect(a.gate.detect(0, 0, 200)).toBe(1);
+  expect(b.gate.detect(0, 0, 200)).toBe(0);
   a.gate.reset();
-  expect(a.gate.detect(0, 0)).toBe(0);
+  expect(a.gate.detect(0, 0, 200)).toBe(0);
 });

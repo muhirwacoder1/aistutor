@@ -1,5 +1,6 @@
 import type { Language, ReviewItem, TurnOutput } from "../packages/protocol";
 export type { Language, ReviewItem, TurnOutput };
+// Existing curriculum, assignment and saved-work keys only. These do not set the tutor’s level.
 export const grade = import.meta.env.VITE_TR_GRADE || "P4";
 export const course = import.meta.env.VITE_TR_COURSE || "Mathematics";
 export type Role = "teacher" | "student" | "admin";

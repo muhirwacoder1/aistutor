@@ -18,7 +18,7 @@ export function talkModule() {
 type Gate = {
   memory: WebAssembly.Memory;
   pcm(): number;
-  detect(reply: number, recorded: number): number;
+  detect(reply: number, recorded: number, pauseFrames: number): number;
   quiet(): number;
   volume(): number;
   reset(): void;
