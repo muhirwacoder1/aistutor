@@ -91,6 +91,21 @@ it("keeps one call through a greeting, interruption and follow-up, then releases
   expect(events.answer).toHaveBeenCalledTimes(1);
   expect(events.answer).toHaveBeenCalledWith("Voice question", "Short answer");
   expect(negotiate).toHaveBeenCalledTimes(1);
+  // The provider can finish generating before the device begins output.
+  emit("response.created", { response: { id: "late" } });
+  vi.advanceTimersByTime(11000);
+  expect(stop).not.toHaveBeenCalled();
+  emit("response.done", { response: { id: "late", status: "completed" } });
+  emit("output_audio_buffer.started", { response_id: "late" });
+  talk.setSpeed(0.75);
+  expect(send).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(18000);
+  expect(stop).not.toHaveBeenCalled();
+  emit("output_audio_buffer.stopped", { response_id: "late" });
+  expect(JSON.parse(send.mock.calls.at(-1)?.[0])).toMatchObject({
+    type: "session.update",
+    session: { audio: { output: { speed: 0.75 } } },
+  });
   reply("third", "Wait");
   talk.interrupt();
   expect(send.mock.calls.at(-1)?.[0]).toContain("output_audio_buffer.clear");

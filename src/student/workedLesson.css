@@ -285,3 +285,116 @@
     justify-content: center;
   }
 }
+.voice-header .speed-picker {
+  gap: 5px;
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  .talk-layout .voice-header {
+    justify-content: center;
+  }
+  .talk-layout .voice-header > span {
+    width: 100%;
+  }
+  .talk-layout .voice-picker {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .talk-layout .voice-picker span {
+    max-width: 58px;
+  }
+}
+.worked-lesson .formula-block {
+  display: block;
+  overflow-x: auto;
+  padding: 13px 10px;
+  margin: 6px 0;
+  background: white;
+  border: 1px solid #e6e5ee;
+  border-radius: 12px;
+  color: #1d1a29;
+  font-size: clamp(16px, 1.42vw, 21px);
+  white-space: normal;
+}
+.worked-lesson .formula-block .katex-display {
+  margin: 0;
+  width: max-content;
+  min-width: 100%;
+  overflow: visible;
+}
+.lesson-picture {
+  min-width: 0;
+}
+.picture-toggle,
+.picture-strip button,
+.picture-strip > div > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid #ded9f2;
+  border-radius: 20px;
+  color: #50418a;
+  background: #f6f3ff;
+  font-size: 14px;
+  font-weight: 540;
+}
+.picture-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.picture-strip,
+.area-example {
+  background: linear-gradient(125deg, #faf9ff, #f3f1ff);
+  border: 1px solid #e2dff0;
+  border-radius: 16px;
+  padding: 14px;
+  margin-top: 10px;
+}
+.picture-strip,
+.picture-strip > div,
+.area-example label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.picture-strip {
+  flex-wrap: wrap;
+}
+.picture-strip > div {
+  min-width: 0;
+  color: #6c619e;
+}
+.picture-strip button,
+.picture-strip > div > span {
+  border-radius: 12px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.picture-strip button[aria-pressed="true"] {
+  background: #50418a;
+  color: white;
+}
+.picture-strip p,
+.area-example p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px 0 0;
+  width: 100%;
+  color: #423d58;
+}
+.area-example svg {
+  display: block;
+  width: 100%;
+  font-size: 15px;
+  fill: #332755;
+}
+.area-example label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.area-example input {
+  accent-color: #6043b8;
+  min-width: 0;
+  flex: 1;
+}

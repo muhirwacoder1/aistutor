@@ -1,9 +1,13 @@
-// Voice providers stream mono, little-endian PCM. Schedule each packet on the
-// same audio clock so the first packet can play while later ones are arriving.
+import { SpeechTempo } from "./speechTempo";
+
+// A bounded queue on the browser's audio clock, independent of network speed.
 export class StreamPlayback {
   private nextStart = 0;
   private sources = new Set<AudioBufferSourceNode>();
-  private lowByte: number | undefined;
+  private tempo = new SpeechTempo();
+  private final = false;
+  private active = false;
+  speed = 1;
 
   constructor(
     private context: AudioContext,
@@ -11,37 +15,42 @@ export class StreamPlayback {
     private onPlaying: (playing: boolean) => void,
   ) {}
 
-  append(packet: Uint8Array, rate: number) {
-    const prefix = this.lowByte === undefined ? 0 : 1;
-    const count = Math.floor((prefix + packet.length) / 2);
-    if (!count) {
-      if (packet.length) this.lowByte = packet[0];
-      return;
+  append(packet: Uint8Array, rate = 24000) {
+    if (rate !== 24000) throw Error("Expected 24 kHz tutor audio.");
+    this.tempo.append(packet);
+    this.pump();
+  }
+
+  finish() {
+    this.final = true;
+    this.pump();
+  }
+
+  private pump() {
+    while (this.sources.size < 3) {
+      const samples = this.tempo.read(this.speed, this.final);
+      if (!samples?.length) break;
+      const buffer = this.context.createBuffer(1, samples.length, 24000);
+      buffer.getChannelData(0).set(samples);
+      const source = this.context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.output);
+      this.sources.add(source);
+      source.onended = () => {
+        source.disconnect();
+        this.sources.delete(source);
+        this.pump();
+      };
+      const now = this.context.currentTime;
+      const start = this.nextStart > now ? this.nextStart : now + 0.012;
+      this.nextStart = start + buffer.duration;
+      source.start(start);
     }
-    const buffer = this.context.createBuffer(1, count, rate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < count; i++) {
-      const offset = i * 2 - prefix;
-      const low = offset < 0 ? this.lowByte! : packet[offset];
-      const value = low | (packet[offset + 1] << 8);
-      samples[i] = (value >= 32768 ? value - 65536 : value) / 32768;
+    const playing = this.sources.size > 0;
+    if (playing !== this.active) {
+      this.active = playing;
+      this.onPlaying(playing);
     }
-    this.lowByte = (packet.length + prefix) % 2 ? packet[packet.length - 1] : undefined;
-    const source = this.context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.output);
-    const first = this.sources.size === 0;
-    this.sources.add(source);
-    source.onended = () => {
-      source.disconnect();
-      this.sources.delete(source);
-      if (!this.sources.size) this.onPlaying(false);
-    };
-    const now = this.context.currentTime;
-    const start = this.nextStart > now ? this.nextStart : now + 0.012;
-    this.nextStart = start + buffer.duration;
-    source.start(start);
-    if (first) this.onPlaying(true);
   }
 
   clear() {
@@ -51,8 +60,9 @@ export class StreamPlayback {
       source.disconnect();
     }
     this.sources.clear();
+    this.tempo.clear();
     this.nextStart = 0;
-    this.lowByte = undefined;
-    this.onPlaying(false);
+    if (this.active) this.onPlaying(false);
+    this.active = false;
   }
 }

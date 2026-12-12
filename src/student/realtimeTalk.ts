@@ -10,6 +10,29 @@ export class RealtimeTalk implements TalkControls {
   private output = new Audio();
   private controller = new AbortController();
   private timer = 0;
+  private speed = 1;
+  private sentSpeed = 1;
+  private lastOutput = -Infinity;
+
+  setSpeed(speed: number) {
+    this.speed = speed;
+    this.applySpeed();
+  }
+  private applySpeed() {
+    if (
+      this.channel?.readyState !== "open" ||
+      this.sentSpeed === this.speed ||
+      this.playing ||
+      this.generating ||
+      this.phase === "waiting"
+    )
+      return;
+    this.send({
+      type: "session.update",
+      session: { type: "realtime", audio: { output: { speed: this.speed } } },
+    });
+    this.sentSpeed = this.speed;
+  }
   private phase: TalkPhase = "idle";
   private responseId = "";
   private transcript = "";
@@ -33,14 +56,17 @@ export class RealtimeTalk implements TalkControls {
       const meter =
         this.phase === "hearing"
           ? this.inputMeter
-          : this.phase === "speaking"
+          : this.phase === "speaking" || this.phase === "ready"
             ? this.outputMeter
             : undefined;
       if (!meter) return;
       meter.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const n of samples) sum += n * n;
-      this.events.level(Math.min(1, Math.sqrt(sum / samples.length) * 8));
+      const rms = Math.sqrt(sum / samples.length);
+      if (meter === this.outputMeter && rms > 0.003)
+        this.lastOutput = performance.now();
+      this.events.level(Math.min(1, rms * 8));
     }, 80);
   }
   private generating = false;
@@ -68,15 +94,25 @@ export class RealtimeTalk implements TalkControls {
             : phase === "ready"
               ? TALK_IDLE_MS
               : 60000;
-    this.timer = window.setTimeout(
-      () =>
-        this.fail(
-          phase === "ready"
-            ? "Conversation ended after 10 seconds of silence."
-            : "Live voice timed out. Resume to reconnect.",
-        ),
-      timeout,
-    );
+    const check = () => {
+      if (this.controller.signal.aborted || this.phase !== phase) return;
+      if (phase === "ready") {
+        if (this.playing || this.generating || this.hearing) return;
+        // The remote data channel and local audio device have different clocks.
+        const remaining = TALK_IDLE_MS - (performance.now() - this.lastOutput);
+        if (remaining > 0) {
+          this.timer = window.setTimeout(check, remaining);
+          return;
+        }
+      }
+      this.fail(
+        phase === "ready"
+          ? "Conversation ended after 10 seconds of silence."
+          : "Live voice timed out. Resume to reconnect.",
+      );
+    };
+    if (phase === "ready") this.applySpeed();
+    this.timer = window.setTimeout(check, timeout);
   }
   async start() {
     this.enter("opening");
@@ -113,6 +149,7 @@ export class RealtimeTalk implements TalkControls {
         }
       };
       channel.onopen = () => {
+        this.applySpeed();
         this.enter("waiting");
         this.send({
           type: "response.create",
@@ -206,6 +243,7 @@ export class RealtimeTalk implements TalkControls {
       this.responseId = event.response.id;
       this.welcome = event.response.metadata?.purpose === "welcome";
       this.generating = true;
+      if (!this.playing) this.enter("waiting");
       this.transcript = "";
       return;
     }
@@ -241,7 +279,8 @@ export class RealtimeTalk implements TalkControls {
     if (this.playing || this.generating || this.hearing) return;
     if (!this.welcome && this.transcript)
       this.events.answer("Voice question", this.transcript);
-    this.responseId = "";
+    // Keep the id until the next turn: playback can start after response.done.
+    this.transcript = "";
     this.enter("ready");
   }
   private resetReply() {

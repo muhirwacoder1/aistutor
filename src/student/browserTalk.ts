@@ -33,6 +33,10 @@ export class BrowserTalk implements TalkControls {
   private handsFree = false;
   private draft = "";
   private question = "";
+  private speed = 1;
+  setSpeed(speed: number) {
+    this.speed = speed;
+  }
   private timer = 0;
   private idleTimer = 0;
   private pauseTimer = 0;
@@ -226,7 +230,7 @@ export class BrowserTalk implements TalkControls {
         u.voice = match;
         u.lang = match.lang;
       }
-      u.rate = 0.97;
+      u.rate = this.speed;
       const complete = () => {
         if (rev !== this.revision) return;
         this.utterance = undefined;
@@ -247,7 +251,7 @@ export class BrowserTalk implements TalkControls {
                 "Playback stopped. Your answer is in the caption.",
               );
             }
-          }, 90000);
+          }, 90000 / this.speed);
         }
       };
       u.onboundary = (e) => {

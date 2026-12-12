@@ -67,6 +67,8 @@ export async function playVoiceResponse(
           emit(encoded.slice(0, end));
           encoded = encoded.slice(end);
         }
+        if (event.choices?.[0]?.finish_reason === "length")
+          throw Error("The tutor reached its reply limit. Ask it to continue.");
         if (event.choices?.[0]?.finish_reason === "stop" && played) {
           completed = true;
           break;

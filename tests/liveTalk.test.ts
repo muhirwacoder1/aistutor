@@ -103,9 +103,16 @@ it("protects pending answers, recovers suspended playback and replays without a 
       ),
     );
     await vi.waitFor(() => expect(source.start).toHaveBeenCalled());
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(20000);
+    expect(events.phase).toHaveBeenLastCalledWith("speaking");
+    expect(source.stop).not.toHaveBeenCalled();
     source.onended();
+    vi.useRealTimers();
     expect(events.replayable).toHaveBeenLastCalledWith(true);
+    session.setSpeed(0.75);
     session.replay();
+    expect(media).toMatchObject({ playbackRate: 0.75, preservesPitch: true });
     expect(media.play).toHaveBeenCalledOnce();
     const wav = await (await fetch(media.src)).arrayBuffer();
     expect(new DataView(wav).getUint32(24, true)).toBe(24000);

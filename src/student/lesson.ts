@@ -1,8 +1,9 @@
+import { prepareFormulas } from "./formulas";
 import type { Workspace, Language, TurnOutput } from "../model";
 
 type Exchange = { question: string; response: TurnOutput };
 const format =
-  "Use short numbered steps, each on a new line. Show calculations and check the result when applicable. For a graph put y = ... or the coordinates on a separate line. For a process, optionally add one line of 2–5 short labels separated by →. Never invent missing data.";
+  "Use short numbered steps. Display formulas in $$LaTeX$$ on their own line. Explain symbols simply. For plots give y = ... or coordinates. For illustrations give a separate line with 2–5 short, concrete picture labels with emoji separated by →. Never invent missing data.";
 
 export function canvasContext(
   material: string,
@@ -100,7 +101,7 @@ export function explainSpeech(
 }
 
 export function lessonParts(text: string) {
-  const lines = text
+  const lines = prepareFormulas(text)
     .trim()
     .replace(/\*\*/g, "")
     .split(/\n+/)
@@ -108,6 +109,7 @@ export function lessonParts(text: string) {
     .filter(Boolean);
   const flow = lines.find(
     (s) =>
+      !s.includes("$") &&
       s.includes("→") &&
       s.split("→").every((t) => t.trim() && t.length <= 45) &&
       s.split("→").length <= 5,
@@ -117,7 +119,7 @@ export function lessonParts(text: string) {
     .split(/(?:^|\n)\s*(?:step\s*)?\d{1,2}[.):]\s+/i)
     .filter((s) => s.trim());
   const steps =
-    numbered.length > 1
+    numbered.length > 1 || /^(?:step\s*)?\d{1,2}[.):]\s+/i.test(body)
       ? numbered
       : body.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
   return { steps, flow: flow?.split("→").map((s) => s.trim()) };

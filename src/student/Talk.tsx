@@ -7,6 +7,7 @@ import { greetingText, playGreeting } from "./greeting";
 import { VoiceField } from "./VoiceField";
 import { deviceVoices, tutorVoices } from "./tutorVoices";
 import {
+  Gauge,
   AudioLines,
   ChevronDown,
   Captions,
@@ -38,6 +39,14 @@ type Props = {
   disabled: boolean;
 };
 
+const speeds = [
+  { rate: 0.75, label: "Slow" },
+  { rate: 0.9, label: "Gentle" },
+  { rate: 1, label: "Normal" },
+  { rate: 1.15, label: "Brisk" },
+  { rate: 1.25, label: "Fast" },
+];
+const speedKey = "tr-talk-speed";
 const labels: Record<TalkPhase, string> = {
   idle: "What’s on your mind?",
   opening: "Opening the microphone…",
@@ -57,6 +66,7 @@ export function Talk({
   onAnswer,
   disabled,
 }: Props) {
+  const [completeLesson, setCompleteLesson] = useState(false);
   const [lesson, setLesson] = useState("");
   const [building, setBuilding] = useState(false);
   const [spokenOnly, setSpokenOnly] = useState(false);
@@ -66,6 +76,16 @@ export function Talk({
     [caption, setCaption] = useState(history.at(-1)?.answer ?? ""),
     [error, setError] = useState(""),
     [level, setLevel] = useState(0);
+  const [speed, setSpeed] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(speedKey));
+      if (speeds.some((s) => s.rate === saved)) return saved;
+    } catch {
+      /* Session only. */
+    }
+    return 0.9;
+  });
+  const speedRef = useRef(speed);
   const [blocked, setBlocked] = useState(false);
   const [replayable, setReplayable] = useState(false);
   const [handsFree, setHandsFree] = useState(() => {
@@ -167,7 +187,13 @@ export function Talk({
     const start = () => {
       if (!document.hidden) beginListening();
     };
-    cancelWelcome.current = playGreeting(welcome, tag, choice, start);
+    cancelWelcome.current = playGreeting(
+      welcome,
+      tag,
+      choice,
+      start,
+      speedRef.current,
+    );
   }, [disabled, entering, sample]);
   function makeSession(isExample = false) {
     setExample(isExample);
@@ -178,6 +204,7 @@ export function Talk({
     const events: TalkEvents = {
       lesson: (text, complete) => {
         const id = ++version.current;
+        setCompleteLesson(complete);
         setLesson(text);
         setSpokenOnly(false);
         setBuilding(false);
@@ -261,6 +288,7 @@ export function Talk({
               selected?.value ?? "",
             );
     if (session instanceof LiveTalk) session.setHandsFree(handsFree);
+    session.setSpeed(speedRef.current);
     controls.current = session;
     return session;
   }
@@ -285,6 +313,32 @@ export function Talk({
                 : "· Audio Mini"}
           </span>
           <div>
+            <label className="voice-picker speed-picker" title="Speech speed">
+              <Gauge size={17} />
+              <span>{speed}×</span>
+              <ChevronDown size={14} />
+              <select
+                aria-label="Speech speed"
+                value={speed}
+                onChange={(event) => {
+                  const rate = Number(event.target.value);
+                  speedRef.current = rate;
+                  setSpeed(rate);
+                  controls.current?.setSpeed(rate);
+                  try {
+                    localStorage.setItem(speedKey, String(rate));
+                  } catch {
+                    /* Session only. */
+                  }
+                }}
+              >
+                {speeds.map((s) => (
+                  <option key={s.rate} value={s.rate}>
+                    {s.label} · {s.rate}×
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="voice-picker">
               <AudioLines size={17} />
               <span>{selected?.name ?? "Device voice"}</span>
@@ -521,7 +575,13 @@ export function Talk({
                   unavailable.
                 </p>
               )}
-              <WorkedLesson text={lesson} />
+              <WorkedLesson
+                text={lesson}
+                language={language}
+                ask={
+                  completeLesson && !building ? workspace.askFile : undefined
+                }
+              />
             </>
           ) : (
             <div className="lesson-empty">

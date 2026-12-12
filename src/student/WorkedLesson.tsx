@@ -1,10 +1,12 @@
 import { useEffect, useState, useId } from "react";
-import { Pause, Play, RotateCcw, ArrowRight } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { MathText } from "./MathText";
 import { Graph } from "./Graph";
 import { findGraph } from "./graphs";
 import { Osmosis } from "./Osmosis";
 import { lessonParts, topic } from "./lesson";
+import { Illustration } from "./Illustration";
+import type { Language, Workspace } from "../model";
 import "./workedLesson.css";
 
 function MotionLab({ gravity }: { gravity: boolean }) {
@@ -214,11 +216,15 @@ export function WorkedLesson({
   question = "",
   graph = true,
   visual = true,
+  ask,
+  language = "en",
 }: {
   text: string;
   question?: string;
   graph?: boolean;
   visual?: boolean;
+  ask?: Workspace["askFile"];
+  language?: Language;
 }) {
   const { steps, flow } = lessonParts(text);
   const kind = topic(question) ?? (findGraph(question) ? null : topic(text));
@@ -230,17 +236,14 @@ export function WorkedLesson({
       )}
       {visual && kind === "osmosis" && <Osmosis />}
       {plot && <Graph graph={plot} />}
-      {flow && (
-        <div className="lesson-flow">
-          {flow.map((item, i) => (
-            <div key={i}>
-              {i > 0 && <ArrowRight size={15} />}
-              <span>
-                <MathText text={item} />
-              </span>
-            </div>
-          ))}
-        </div>
+      {(flow || (visual && !kind && !plot && ask)) && (
+        <Illustration
+          key={text}
+          text={question + "\n" + text}
+          language={language}
+          flow={flow}
+          ask={ask}
+        />
       )}
       <ol>
         {steps.map((s, i) => (

@@ -419,6 +419,8 @@ export function Board({
                     question={r.question}
                     text={r.response.text}
                     graph={false}
+                    language={language}
+                    ask={w.askFile}
                     visual={visible && i === page.replies.length - 1}
                   />
                   {graph && <Graph graph={graph} />}

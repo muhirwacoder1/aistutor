@@ -20,6 +20,7 @@ export function playGreeting(
   tag: string,
   preferred: string,
   done: () => void,
+  speed = 1,
 ) {
   const synth = window.speechSynthesis;
   let timer = 0;
@@ -55,11 +56,11 @@ export function playGreeting(
       utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = voice.lang;
       utterance.voice = voice;
-      utterance.rate = 0.98;
+      utterance.rate = speed;
       utterance.onend = utterance.onerror = finish;
       utterance.onstart = () => {
         clearTimeout(timer);
-        timer = window.setTimeout(finish, 12000);
+        timer = window.setTimeout(finish, 12000 / speed);
       };
       timer = window.setTimeout(finish, 1800);
       synth.speak(utterance);

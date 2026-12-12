@@ -23,6 +23,7 @@ export type TalkControls = {
   interrupt: () => void;
   sendNow: () => void;
   retry: () => void;
+  setSpeed: (speed: number) => void;
 };
 
 type Ask = (wav: string, signal: AbortSignal) => Promise<Response>;
@@ -54,6 +55,7 @@ export class LiveTalk implements TalkControls {
   private watchdog = 0;
   private lastMeter = 0;
   private echoUntil = 0;
+  private speed = 1;
   private handsFree = true;
   private replayBlob?: Blob;
   private media?: HTMLAudioElement;
@@ -73,12 +75,25 @@ export class LiveTalk implements TalkControls {
     if (phase === "ready" || phase === "failed") {
       clearTimeout(this.idleTimer);
       this.idleTimer = window.setTimeout(() => {
+        if (
+          this.closed ||
+          this.phase !== phase ||
+          this.request ||
+          this.media ||
+          this.player
+        )
+          return;
         this.stop();
         this.events.error(
           "The conversation ended after 10 seconds of silence.",
         );
       }, TALK_IDLE_MS);
     } else clearTimeout(this.idleTimer);
+  }
+  setSpeed(speed: number) {
+    this.speed = speed;
+    if (this.player) this.player.speed = speed;
+    if (this.media) this.media.playbackRate = speed;
   }
   setHandsFree(enabled: boolean) {
     this.handsFree = enabled;
@@ -127,6 +142,8 @@ export class LiveTalk implements TalkControls {
     media.onended = () => done(false);
     media.onerror = () => done(true);
     media.src = URL.createObjectURL(this.replayBlob);
+    media.preservesPitch = true;
+    media.playbackRate = this.speed;
     void media.play().catch(() => done(true));
   }
 
@@ -306,12 +323,20 @@ export class LiveTalk implements TalkControls {
     let streamed = false,
       playing = false,
       completed = false,
+      failure = "",
       answer = "";
     // Keep only the current reply in memory for native media playback.
     const packets: Uint8Array[] = [];
     let size = 0;
     const finish = () => {
       if (!current() || !completed || playing) return;
+      if (failure) {
+        this.cancelReply();
+        this.events.level(0);
+        this.enter(wav ? "failed" : "ready");
+        this.events.error(failure);
+        return;
+      }
       if (size >= 2 && size % 2 === 0 && packets.length) {
         const bytes = wavBuffer(size / 2, 24000);
         let offset = 44;
@@ -331,22 +356,31 @@ export class LiveTalk implements TalkControls {
       this.events.level(0);
       this.enter("ready");
     };
+    // End-of-stream and end-of-playback are independent. A provider
+    // error must not discard sound that has already arrived.
+    const drain = (reason = "") => {
+      if (!current() || completed) return;
+      clearTimeout(this.watchdog);
+      failure = reason;
+      player.finish();
+      completed = true;
+      finish();
+    };
     const timeout = () => {
-      if (!current()) return;
-      this.cancelReply();
-      this.events.level(0);
-      this.enter(wav ? "failed" : "ready");
-      this.events.error(
+      if (!current() || playing || completed) return;
+      drain(
         "The voice service took too long. Retry this question or speak again.",
       );
     };
     const arm = () => {
       clearTimeout(this.watchdog);
+      if (playing || completed) return;
       this.watchdog = window.setTimeout(timeout, streamed ? 16000 : 25000);
     };
     const player = new StreamPlayback(audio, audio.destination, (active) => {
       if (!current()) return;
       playing = active;
+      arm();
       if (active) {
         if (this.phase !== "speaking") {
           this.detector.reset();
@@ -356,6 +390,7 @@ export class LiveTalk implements TalkControls {
         this.enter("speaking");
       } else finish();
     });
+    player.speed = this.speed;
     this.player = player;
     arm();
     try {
@@ -398,18 +433,10 @@ export class LiveTalk implements TalkControls {
           }
         },
       );
-      if (current()) {
-        clearTimeout(this.watchdog);
-        if (wav && answer) this.events.lesson?.(answer, true);
-      }
-      completed = true;
-      finish();
+      if (current() && wav && answer) this.events.lesson?.(answer, true);
+      drain();
     } catch (e) {
-      if (!current()) return;
-      this.cancelReply();
-      this.events.level(0);
-      this.enter(wav ? "failed" : "ready");
-      this.events.error(
+      drain(
         e instanceof Error
           ? e.message
           : "The voice reply was interrupted. Try again.",
